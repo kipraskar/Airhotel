@@ -17,9 +17,10 @@ const iso = (n: number | undefined) => (n == null ? null : new Date(n).toISOStri
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const fromStaff = (r: any): Staff => ({ id: r.id, name: r.name, role: r.role, color: r.color, lang: r.lang, active: r.active ?? true });
-export const fromDay = (r: any): RoomDay => ({ task: r.task, guestOut: r.guest_out, babyCot: r.baby_cot, pets: r.pets, note: r.note ?? '' });
+export const fromDay = (r: any): RoomDay => ({ task: r.task, guestOut: r.guest_out, babyCot: r.baby_cot, pets: r.pets, note: r.note ?? '', taskAt: ms(r.task_at) });
 export const toDay = (date: string, room: string, d: RoomDay) => ({
   date, room, task: d.task, guest_out: d.guestOut, baby_cot: d.babyCot, pets: d.pets, note: d.note, updated_at: new Date().toISOString(),
+  ...(d.taskAt ? { task_at: new Date(d.taskAt).toISOString() } : {}),
 });
 export const fromCleaning = (r: any): Cleaning => ({
   id: r.id, date: r.date, room: r.room, cleanerId: r.cleaner_id, task: r.task, startedAt: ms(r.started_at)!,

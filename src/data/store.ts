@@ -94,17 +94,18 @@ function seed(): DB {
       { id: uid(), by: 'c2', text: 'Добре, починаю з другого поверху.', at: Date.now() - 2.8 * 3600000 },
     ],
     chatRead: {},
+    notifRead: {},
   };
 }
 
 // ---------- store plumbing ----------
-const emptyDB = (): DB => ({ staff: [], pins: {}, days: {}, cleanings: [], events: [], chat: [], chatRead: {} });
+const emptyDB = (): DB => ({ staff: [], pins: {}, days: {}, cleanings: [], events: [], chat: [], chatRead: {}, notifRead: {} });
 
 function load(): DB {
   if (REMOTE) return emptyDB();
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as DB;
+    if (raw) { const d = JSON.parse(raw) as DB; d.notifRead ??= {}; return d; }
   } catch { /* storage unavailable */ }
   return seed();
 }
@@ -210,13 +211,14 @@ async function hydrate(): Promise<boolean> {
   const today = todayKey();
   const from = shiftDate(today, -45);
   await supa!.rpc('ensure_day', { d: today });
-  const [staff, days, cl, ev, chat, reads] = await Promise.all([
+  const [staff, days, cl, ev, chat, reads, nreads] = await Promise.all([
     supa!.from('staff').select('*'),
     supa!.from('room_day').select('*').gte('date', from),
     supa!.from('cleaning').select('*').gte('date', from),
     supa!.from('room_event').select('*').gte('date', shiftDate(today, -30)),
     supa!.from('chat_message').select('*').order('at', { ascending: false }).limit(300),
     supa!.from('chat_read').select('*'),
+    supa!.from('notif_read').select('*'),
   ]);
   if (staff.error || !staff.data?.length) return false;
   loadedFrom = from;
@@ -228,6 +230,7 @@ async function hydrate(): Promise<boolean> {
     d.events = (ev.data ?? []).map(fromEvent);
     d.chat = (chat.data ?? []).map(fromChat).reverse();
     d.chatRead = Object.fromEntries((reads.data ?? []).map(r => [r.staff_id, new Date(r.at).getTime()]));
+    d.notifRead = Object.fromEntries((nreads.data ?? []).map(r => [r.staff_id, new Date(r.at).getTime()]));
   });
   subscribe();
   return true;
@@ -272,6 +275,9 @@ function subscribe() {
     }))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_read' }, (p: Change) => commit(d => {
       if (p.new?.staff_id) d.chatRead[p.new.staff_id as string] = new Date(p.new.at as string).getTime();
+    }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'notif_read' }, (p: Change) => commit(d => {
+      if (p.new?.staff_id) d.notifRead[p.new.staff_id as string] = new Date(p.new.at as string).getTime();
     }))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'staff' }, (p: Change) => commit(d => {
       if (p.eventType === 'DELETE') d.staff = d.staff.filter(s => s.id !== p.old.id);
@@ -328,10 +334,15 @@ function ensureDay(d: DB, date: string) {
   }
 }
 
-export function setRoomPlan(date: string, rooms: string[], patch: Partial<RoomDay>) {
+export function setRoomPlan(date: string, rooms: string[], patch: Partial<RoomDay> & { forceTaskTime?: boolean }) {
   commit(d => {
     ensureDay(d, date);
-    rooms.forEach(r => { d.days[date][r] = { ...(d.days[date][r] ?? EMPTY_DAY), ...patch }; });
+    rooms.forEach(r => {
+      const cur = d.days[date][r] ?? EMPTY_DAY;
+      const taskChanged = patch.task !== undefined && (patch.task !== cur.task || patch.forceTaskTime);
+      const { forceTaskTime: _f, ...rest } = patch; void _f;
+      d.days[date][r] = { ...cur, ...rest, ...(taskChanged ? { taskAt: Date.now() } : {}) };
+    });
   });
   save(() => supa!.from('room_day').upsert(rooms.map(r => toDay(date, r, db.days[date][r]))));
 }
@@ -479,4 +490,54 @@ export async function setPin(staffId: string, pin: string): Promise<boolean> {
 export function setActive(staffId: string, active: boolean) {
   commit(d => { const s = d.staff.find(x => x.id === staffId); if (s) s.active = active; });
   if (REMOTE) callFn('staff-admin', { action: 'set_active', staff_id: staffId, active }).then(r => { if (r.status !== 200) failed(new Error('staff')); }, failed);
+}
+
+// ---------- classic-screen helpers ----------
+export type Status = 'clean' | 'pending' | 'dirty' | 'occupied';
+const TASK_STATUS: Record<Task, Status> = { none: 'clean', arrival: 'pending', deep: 'dirty', stayover: 'occupied' };
+export const STATUS_TASK: Record<Status, Task> = { clean: 'none', pending: 'arrival', dirty: 'deep', occupied: 'stayover' };
+
+export interface RoomView {
+  status: Status;          // what the tile shows
+  task: Task;              // what was planned
+  active?: Cleaning;       // someone is cleaning it now
+  done?: Cleaning;         // last finished cleaning that counts (after the status was set)
+  rejected?: Cleaning;     // last cleaning was sent back
+  dnd: boolean;            // guest refused entry today
+  plan: RoomDay;
+}
+
+/** The old app's single status, derived from the plan and the cleanings. */
+export function roomView(d: DB, date: string, room: string): RoomView {
+  const plan = roomDay(d, date, room);
+  const since = plan.taskAt ?? 0;
+  const list = cleaningsFor(d, date, room).filter(c => c.startedAt >= since - 1000);
+  const last = list[list.length - 1];
+  const dnd = d.events.some(e => e.date === date && e.room === room && e.kind === 'dnd');
+  const base = { task: plan.task, dnd, plan };
+  if (last?.status === 'active') return { ...base, status: TASK_STATUS[plan.task] === 'clean' ? 'dirty' : TASK_STATUS[plan.task], active: last };
+  if (last?.status === 'rejected') return { ...base, status: TASK_STATUS[plan.task] === 'clean' ? 'dirty' : TASK_STATUS[plan.task], rejected: last };
+  if (last) return { ...base, status: 'clean', done: last };
+  return { ...base, status: TASK_STATUS[plan.task] };
+}
+
+/** Comment and extras: anyone on staff may change them. */
+export function saveRoomInfo(date: string, room: string, by: string, info: { note: string; babyCot: boolean; pets: boolean }) {
+  const before = roomDay(db, date, room).note;
+  commit(d => {
+    ensureDay(d, date);
+    Object.assign(d.days[date][room], info);
+    if (info.note && info.note !== before) d.events.push({ id: uid(), date, room, by, kind: 'comment', note: info.note, at: Date.now() });
+  });
+  save(() => supa!.rpc('save_room_info', { d: date, p_room: room, p_note: info.note, p_baby_cot: info.babyCot, p_pets: info.pets }));
+}
+
+export function clearDnd(date: string, room: string) {
+  commit(d => { d.events = d.events.filter(e => !(e.date === date && e.room === room && e.kind === 'dnd')); });
+  save(() => supa!.rpc('clear_dnd', { d: date, p_room: room }));
+}
+
+export function markNotifRead(by: string) {
+  commit(d => { d.notifRead[by] = Date.now(); });
+  save(() => supa!.from('notif_read').upsert({ staff_id: by, at: new Date().toISOString() }));
 }

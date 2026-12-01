@@ -38,9 +38,14 @@ Database changes: add a new file in `supabase/migrations/` and apply it with `np
 
 ## How it works
 
-- **Room plan per day** (admin/manager): Įvažiuojantis (guest arrives today – cleaned first) / Kapitalinis / Gyvenamas / Nereikia, plus baby cot, pets, note. Night-shift admins use "Žymėti kambarius": pick a task, tap rooms (tap again to clear); "Rytoj" opens tomorrow. A day starts with yesterday's stay-overs still marked as stay-over.
-- **Cleaning** (cleaner): Start → Done. Each cleaning is its own record (who, room, task, start, finish), so a room cleaned twice counts twice. The timer runs on the server clock and survives closing the app. "Undo" works for 15 minutes.
-- **Inspection** (admin/manager): approve, or send back with a note; the cleaner sees it at the top of her screen.
-- **Events**: guest refused entry, guest left, problems with a photo (photos are shrunk on the phone, stored privately).
-- **Reports**: per cleaner per month by task type, pets, VIP, sent-back count and average time; CSV export for Excel.
-- **Everything is live**: changes appear on every phone within a second or two.
+The screens deliberately look and work like the original AIRHOTEL app (`src/classic/`), so staff don't have to relearn anything.
+What changed is underneath:
+
+- **Statuses** as before: Tvarkinga, Įvažiuojantis, Kapitalinis, Gyvenamas, Blogai. Admins set them in the room window or with **✏️ Žymėti kambarius** (pick a status, tap rooms; saved instantly). Future days can be marked from the calendar. A new day starts with yesterday's "Gyvenamas" rooms still "Gyvenamas", the rest "Tvarkinga".
+- **Cleaners**: ▶ Pradėti records who is cleaning straight away; ⏹ Baigti marks the room clean (no separate save needed) with an "Atšaukti" undo. The timer runs on the server and survives closing the app or the phone.
+- **Every cleaning is its own record** (who, room, status, start, finish), so a room cleaned twice counts twice and reports by status (🚗 / 🏠 / 🔧 / 🐾 / ⭐) are correct.
+- **Blogai**: the admin's comment goes to that cleaner; the room pulses red on her screen.
+- **Notifications** (🔔) are per person; comments and photos from cleaners, "Neįsileista", problems, "guest left".
+- **PINs** are checked on the server and never shown; 5 wrong tries lock that person for 15 minutes. Admins can add people, change PINs and switch accounts off.
+- **Chat** with dates; text can't run code. Photos are shrunk on the phone and stored privately.
+- No more "Archyvuoti viską": history is kept per day, so nothing has to be wiped.

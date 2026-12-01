@@ -21,6 +21,8 @@ export interface RoomDay {
   babyCot: boolean;
   pets: boolean;
   note: string;
+  /** When the task was last set. A cleaning that starts after this shows the room as clean. */
+  taskAt?: number;
 }
 
 export type CleaningStatus = 'active' | 'done' | 'approved' | 'rejected';
@@ -39,7 +41,7 @@ export interface Cleaning {
   inspectedBy?: string;
 }
 
-export type EventKind = 'dnd' | 'problem' | 'guest_out';
+export type EventKind = 'dnd' | 'problem' | 'guest_out' | 'comment' | 'photo';
 
 export interface RoomEvent {
   id: string;
@@ -69,6 +71,7 @@ export interface DB {
   events: RoomEvent[];
   chat: ChatMsg[];
   chatRead: Record<string, number>;
+  notifRead: Record<string, number>;
 }
 
 /** What the board shows for a room. Derived, never stored. */

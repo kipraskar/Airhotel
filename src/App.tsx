@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { logout, onSyncError, restoreSession, staffById, useDB } from './data/store';
-import { makeT } from './i18n';
-import { AppCtx, ConfirmHost, ToastHost, useApp, useToast } from './ui';
-import Login from './screens/Login';
-import Cleaner from './screens/Cleaner';
-import Admin from './screens/Admin';
+import { strings } from './classic/strings';
+import { C, Host, useHost } from './classic/ctx';
+import Login from './classic/Login';
+import Main from './classic/Main';
 
-function SyncErrors() {
-  const toast = useToast();
-  const { i } = useApp();
-  useEffect(() => onSyncError(() => toast({ text: i.t('syncError') })), [toast, i]);
+function SyncErrors({ msg }: { msg: string }) {
+  const { toast } = useHost();
+  useEffect(() => onSyncError(() => toast(msg)), [toast, msg]);
   return null;
 }
 
@@ -19,22 +17,25 @@ export default function App() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   useEffect(() => { restoreSession().then(id => { setSessionId(id); setBooting(false); }); }, []);
   const me = staffById(db, sessionId ?? undefined);
-  const ctx = useMemo(() => (me ? { i: makeT(me.lang), me } : null), [me]);
-
+  const ctx = useMemo(() => (me ? { s: strings(me.lang), me } : null), [me]);
   const out = () => { logout(); setSessionId(null); };
 
-  if (booting) return <div className="login" aria-busy="true"><h1>AIRHOTEL</h1></div>;
-  if (!me || !me.active || !ctx) return <ToastHost><ConfirmHost><Login onIn={setSessionId} /></ConfirmHost></ToastHost>;
+  if (booting) {
+    const s = strings('lt');
+    return (
+      <div className="c-loading" aria-busy="true">
+        <div className="logo" aria-hidden>🏨</div><div className="name">AIRHOTEL</div>
+        <div className="sub">{s.t('connecting')}</div><div className="c-spin" />
+      </div>
+    );
+  }
+  if (!me || !me.active || !ctx) return <Host><Login onIn={setSessionId} /></Host>;
   return (
-    <AppCtx.Provider value={ctx}>
-      <ToastHost>
-        <ConfirmHost>
-          <SyncErrors />
-          <div lang={me.lang}>
-            {me.role === 'cleaner' ? <Cleaner onLogout={out} /> : <Admin onLogout={out} />}
-          </div>
-        </ConfirmHost>
-      </ToastHost>
-    </AppCtx.Provider>
+    <C.Provider value={ctx}>
+      <Host>
+        <SyncErrors msg={ctx.s.t('syncError')} />
+        <div lang={me.lang}><Main onLogout={out} /></div>
+      </Host>
+    </C.Provider>
   );
 }
