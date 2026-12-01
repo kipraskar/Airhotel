@@ -6,12 +6,13 @@ import {
 } from '../data/store';
 import type { Room } from '../data/rooms';
 import type { Task } from '../data/types';
-import { Avatar, Sheet, StatePill, Toggle, fmtDuration, useApp, useNow } from '../ui';
+import { Avatar, Sheet, StatePill, Toggle, fmtDuration, useApp, useConfirm, useNow } from '../ui';
 
 export default function AdminRoomSheet({ room, date, onClose }: { room: Room; date: string; onClose: () => void }) {
   const { i, me } = useApp();
   const db = useDB();
   const now = useNow();
+  const ask = useConfirm();
   const plan = roomDay(db, date, room.num);
   const { state } = roomState(db, date, room.num);
   const list = cleaningsFor(db, date, room.num);
@@ -71,7 +72,7 @@ export default function AdminRoomSheet({ room, date, onClose }: { room: Room; da
                   <div className="row" style={{ width: '100%' }}>
                     {c.status !== 'approved' && <button className="btn grow" onClick={() => inspect(c.id, me.id, true)}><Check size={18} />{i.t('approve')}</button>}
                     {c.status !== 'rejected' && <button className="btn grow" onClick={() => { setRejecting(c.id); setNote(''); }}><RotateCcw size={18} />{i.t('reject')}</button>}
-                    <button className="btn" onClick={() => { if (confirm(i.t('delete') + '?')) deleteCleaning(c.id); }} aria-label={i.t('delete')}><Trash2 size={18} /></button>
+                    <button className="btn" onClick={async () => { if (await ask(`${i.t('delete')}: ${room.num}, ${staffById(db, c.cleanerId)?.name ?? ''}?`, i.t('delete'), i.t('cancel'), true)) deleteCleaning(c.id); }} aria-label={i.t('delete')}><Trash2 size={18} /></button>
                   </div>
                 )}
                 {c.inspectNote && <div className="small" style={{ width: '100%' }}>↳ {c.inspectNote}</div>}

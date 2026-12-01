@@ -3,6 +3,7 @@ import { ArrowLeft, Delete } from 'lucide-react';
 import { login, resetDemo, useDB } from '../data/store';
 import type { Lang, Staff } from '../data/types';
 import { LANG_NAMES, makeT } from '../i18n';
+import { useConfirm } from '../ui';
 
 export default function Login({ onIn }: { onIn: (id: string) => void }) {
   const db = useDB();
@@ -13,6 +14,7 @@ export default function Login({ onIn }: { onIn: (id: string) => void }) {
   const [pin, setPin] = useState('');
   const [err, setErr] = useState(false);
   const { t } = makeT(who?.lang ?? lang);
+  const ask = useConfirm();
 
   const pickLang = (l: Lang) => { setLang(l); try { localStorage.setItem('airhotel-lang', l); } catch { /* ignore */ } };
 
@@ -89,7 +91,7 @@ export default function Login({ onIn }: { onIn: (id: string) => void }) {
       <div className="demo-note">
         {t('demoHint')}
         <br />
-        <button onClick={() => { if (confirm(t('resetDemo') + '?')) resetDemo(); }}>{t('resetDemo')}</button>
+        <button onClick={async () => { if (await ask(t('resetDemo') + '?', t('resetDemo'), t('cancel'), true)) resetDemo(); }}>{t('resetDemo')}</button>
       </div>
     </div>
   );

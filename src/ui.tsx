@@ -54,6 +54,32 @@ export function ToastHost({ children }: { children: ReactNode }) {
   );
 }
 
+// ---------- in-app confirm (browser confirm() is blocked in some views and looks bad on phones) ----------
+interface Ask { text: string; ok: string; cancel: string; danger?: boolean; resolve: (v: boolean) => void }
+const ConfirmCtx = createContext<(text: string, ok: string, cancel: string, danger?: boolean) => Promise<boolean>>(async () => false);
+export const useConfirm = () => useContext(ConfirmCtx);
+
+export function ConfirmHost({ children }: { children: ReactNode }) {
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const fn = useCallback((text: string, ok: string, cancel: string, danger?: boolean) =>
+    new Promise<boolean>(resolve => setAsk({ text, ok, cancel, danger, resolve })), []);
+  const done = (v: boolean) => { ask?.resolve(v); setAsk(null); };
+  return (
+    <ConfirmCtx.Provider value={fn}>
+      {children}
+      {ask && (
+        <Sheet onClose={() => done(false)} label={ask.text}>
+          <p style={{ fontSize: 18, fontWeight: 600, margin: '4px 0 18px' }}>{ask.text}</p>
+          <div className="stack">
+            <button className={'btn big ' + (ask.danger ? 'danger' : 'primary')} onClick={() => done(true)} autoFocus>{ask.ok}</button>
+            <button className="btn block" onClick={() => done(false)}>{ask.cancel}</button>
+          </div>
+        </Sheet>
+      )}
+    </ConfirmCtx.Provider>
+  );
+}
+
 // ---------- bottom sheet ----------
 export function Sheet({ onClose, children, label }: { onClose: () => void; children: ReactNode; label: string }) {
   useEffect(() => {

@@ -6,7 +6,7 @@ import {
 } from '../data/store';
 import { ROOMS, type Room } from '../data/rooms';
 import type { RoomState } from '../data/types';
-import { ExtrasIcons, RoomTile, Sheet, StatePill, compressImage, fmtDuration, useApp, useNow, useToast } from '../ui';
+import { ExtrasIcons, RoomTile, Sheet, StatePill, compressImage, fmtDuration, useApp, useConfirm, useNow, useToast } from '../ui';
 import Chat, { useChatUnread } from './Chat';
 import SettingsSheet from './Settings';
 
@@ -17,6 +17,7 @@ export default function Cleaner({ onLogout }: { onLogout: () => void }) {
   const { i, me } = useApp();
   const db = useDB();
   const toast = useToast();
+  const ask = useConfirm();
   const date = todayKey();
   const [open, setOpen] = useState<Room | null>(null);
   const [problemFor, setProblemFor] = useState<Room | null>(null);
@@ -38,9 +39,9 @@ export default function Cleaner({ onLogout }: { onLogout: () => void }) {
     .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.r.floor - b.r.floor || a.r.num.localeCompare(b.r.num, undefined, { numeric: true })),
   [db, date, filter, showAll]);
 
-  const doStart = (room: Room) => {
+  const doStart = async (room: Room) => {
     const plan = roomDay(db, date, room.num);
-    if (plan.task === 'checkout' && !plan.guestOut && !confirm(i.t('guestStillIn'))) return;
+    if (plan.task === 'checkout' && !plan.guestOut && !(await ask(i.t('guestStillIn'), i.t('start'), i.t('cancel')))) return;
     const res = startCleaning(date, room.num, me.id);
     if (res === 'busy') { toast({ text: i.t('finishCurrentFirst', { room: active?.room ?? '' }) }); return; }
     if (res === 'taken') return;
