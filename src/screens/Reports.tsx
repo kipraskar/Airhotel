@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import { roomDay, useDB } from '../data/store';
+import { ensureLoaded, roomDay, useDB } from '../data/store';
 import { ROOMS } from '../data/rooms';
 import type { Task } from '../data/types';
 import { Avatar, useApp } from '../ui';
@@ -14,6 +14,7 @@ export default function Reports() {
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const prefix = `${ym.y}-${String(ym.m + 1).padStart(2, '0')}`;
   const isCurrent = ym.y === now.getFullYear() && ym.m === now.getMonth();
+  useEffect(() => { void ensureLoaded(`${prefix}-01`); }, [prefix]);
   const vip = useMemo(() => new Set(ROOMS.filter(r => r.type.includes('VIP')).map(r => r.num)), []);
 
   const rows = useMemo(() => {

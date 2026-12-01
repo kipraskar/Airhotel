@@ -122,6 +122,11 @@ const lt = {
   summary_redo: 'Pataisyti',
   pastDay: 'Rodoma praeities diena',
   waitingInspection: 'Laukia patikrinimo',
+  tooMany: 'Per daug bandymų. Palaukite 15 min. arba paprašykite administratoriaus pakeisti PIN.',
+  loginError: 'Nepavyko prisijungti. Patikrinkite internetą.',
+  syncError: 'Nepavyko išsaugoti. Bandykite dar kartą.',
+  loading: 'Kraunama…',
+  failed: 'Nepavyko',
 };
 
 type Dict = typeof lt;
@@ -241,6 +246,11 @@ const uk: Dict = {
   summary_redo: 'Переробити',
   pastDay: 'Показано минулий день',
   waitingInspection: 'Чекає перевірки',
+  tooMany: 'Забагато спроб. Зачекайте 15 хв або попросіть адміністратора змінити PIN.',
+  loginError: 'Не вдалося увійти. Перевірте інтернет.',
+  syncError: 'Не вдалося зберегти. Спробуйте ще раз.',
+  loading: 'Завантаження…',
+  failed: 'Не вдалося',
 };
 
 const ru: Dict = {
@@ -357,6 +367,11 @@ const ru: Dict = {
   summary_redo: 'Переделать',
   pastDay: 'Показан прошедший день',
   waitingInspection: 'Ждёт проверки',
+  tooMany: 'Слишком много попыток. Подождите 15 мин или попросите администратора сменить PIN.',
+  loginError: 'Не удалось войти. Проверьте интернет.',
+  syncError: 'Не удалось сохранить. Попробуйте ещё раз.',
+  loading: 'Загрузка…',
+  failed: 'Не удалось',
 };
 
 const DICTS: Record<Lang, Dict> = { lt, uk, ru };

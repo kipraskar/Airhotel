@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Ban, AlertTriangle, DoorOpen, Check } from 'lucide-react';
 import { dateKey, parseKey, resolveEvent, shiftDate, staffById, todayKey, useDB } from '../data/store';
 import type { RoomEvent } from '../data/types';
-import { Avatar, useApp } from '../ui';
+import { Avatar, Photo, photoUrlNow, useApp } from '../ui';
 
 const ICON = { dnd: Ban, problem: AlertTriangle, guest_out: DoorOpen };
 
@@ -37,7 +37,7 @@ export default function Events() {
           )}
           {e.resolved && <div className="small" style={{ color: 'var(--s-done-fg)', fontWeight: 700, marginTop: 4 }}>✓ {i.t('resolved')}</div>}
         </div>
-        {e.photo && <button onClick={() => setBig(e.photo!)} style={{ border: 0, padding: 0, background: 'none' }}><img src={e.photo} alt="" /></button>}
+        {e.photo && <button onClick={async () => setBig(await photoUrlNow(e.photo!))} style={{ border: 0, padding: 0, background: 'none' }} aria-label="Photo"><Photo path={e.photo} /></button>}
       </div>
     );
   };

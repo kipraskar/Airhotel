@@ -46,7 +46,7 @@ export default function StaffScreen() {
                     <form className="row" style={{ width: '100%' }} onSubmit={e => {
                       e.preventDefault();
                       if (!PIN_OK.test(newPin)) { toast({ text: i.t('pinInvalid') }); return; }
-                      setPin(s.id, newPin); setEditing(null); toast({ text: `✓ ${s.name}` });
+                      setPin(s.id, newPin).then(ok => toast({ text: ok ? `✓ ${s.name}` : i.t('failed') })); setEditing(null);
                     }}>
                       <input className="input" inputMode="numeric" maxLength={4} value={newPin} onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))} placeholder={i.t('newPin')} aria-label={i.t('newPin')} autoFocus />
                       <button className="btn primary" type="submit">{i.t('save')}</button>
@@ -64,8 +64,8 @@ export default function StaffScreen() {
         e.preventDefault();
         if (!name.trim()) return;
         if (!PIN_OK.test(pin)) { toast({ text: i.t('pinInvalid') }); return; }
-        addStaff(name.trim(), role, pin, lang); setName(''); setPinV('');
-        toast({ text: `✓ ${name.trim()}` });
+        const nm = name.trim();
+        addStaff(nm, role, pin, lang).then(ok => { toast({ text: ok ? `✓ ${nm}` : i.t('failed') }); if (ok) { setName(''); setPinV(''); } });
       }}>
         <input className="input" value={name} onChange={e => setName(e.target.value)} placeholder={i.t('name')} aria-label={i.t('name')} maxLength={30} />
         <input className="input" inputMode="numeric" maxLength={4} value={pin} onChange={e => setPinV(e.target.value.replace(/\D/g, ''))} placeholder={i.t('pin4')} aria-label={i.t('pin4')} />

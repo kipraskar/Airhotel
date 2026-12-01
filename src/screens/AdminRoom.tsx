@@ -6,7 +6,7 @@ import {
 } from '../data/store';
 import type { Room } from '../data/rooms';
 import type { Task } from '../data/types';
-import { Avatar, Sheet, StatePill, Toggle, fmtDuration, useApp, useConfirm, useNow } from '../ui';
+import { Avatar, Photo, Sheet, StatePill, Toggle, fmtDuration, useApp, useConfirm, useNow } from '../ui';
 
 export default function AdminRoomSheet({ room, date, onClose }: { room: Room; date: string; onClose: () => void }) {
   const { i, me } = useApp();
@@ -109,7 +109,7 @@ export default function AdminRoomSheet({ room, date, onClose }: { room: Room; da
                 <Avatar s={staffById(db, e.by)} sm />
                 <div className="grow small"><b>{staffById(db, e.by)?.name}</b> {i.t(`ev_${e.kind}`)} {e.note && `– ${e.note}`}</div>
                 <span className="small muted">{i.time(e.at)}</span>
-                {e.photo && <img src={e.photo} alt="" style={{ width: '100%', borderRadius: 10 }} />}
+                {e.photo && <Photo path={e.photo} style={{ width: '100%', borderRadius: 10 }} />}
               </div>
             ))}
           </div>

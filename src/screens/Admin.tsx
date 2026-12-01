@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, Bell, BarChart3, Users, MessageCircle, Menu, ChevronLeft, ChevronRight, CheckSquare, X } from 'lucide-react';
-import { parseKey, roomDay, roomState, setRoomPlan, shiftDate, staffById, todayKey, useDB } from '../data/store';
+import { ensureLoaded, parseKey, roomDay, roomState, setRoomPlan, shiftDate, staffById, todayKey, useDB } from '../data/store';
 import { ROOMS, type Room } from '../data/rooms';
 import type { RoomState, Task } from '../data/types';
 import { RoomTile, useApp, useToast } from '../ui';
@@ -74,6 +74,7 @@ function Board() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Room | null>(null);
   const isToday = date === todayKey();
+  useEffect(() => { void ensureLoaded(shiftDate(date, -1)); }, [date]);
 
   const all = useMemo(() => ROOMS.map(r => ({ r, plan: roomDay(db, date, r.num), ...roomState(db, date, r.num) })), [db, date]);
   const count = (f: SF) => all.filter(x => IN[f].includes(x.state)).length;

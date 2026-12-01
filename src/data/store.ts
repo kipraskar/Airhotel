@@ -1,8 +1,12 @@
-// Demo backend: keeps everything in this browser (localStorage) and syncs open tabs.
-// The real version will talk to Supabase with the same action names, so screens don't change.
+// App data. Every action updates the screen at once, then (when Supabase is configured) saves to the server.
+// Without Supabase (or with ?demo in the address) it runs as a demo that keeps data only in this browser.
 import { useSyncExternalStore } from 'react';
 import { ROOMS } from './rooms';
 import type { Cleaning, DB, EventKind, Lang, RoomDay, RoomState, Staff, Task } from './types';
+import {
+  REMOTE, callFn, fromChat, fromCleaning, fromDay, fromEvent, fromStaff, supa, toCleaning, toDay, uploadPhoto,
+} from './remote';
+export { REMOTE } from './remote';
 
 const KEY = 'airhotel-demo-v1';
 const SESSION_KEY = 'airhotel-session';
@@ -20,7 +24,9 @@ export const parseKey = (key: string) => {
   return new Date(y, m - 1, d);
 };
 
-const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
+  ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3) | 8).toString(16); });
 
 // ---------- seed ----------
 const COLORS = ['#0F766E', '#7C3AED', '#C2410C', '#BE185D', '#1D4ED8', '#4D7C0F', '#A16207', '#0E7490'];
@@ -93,7 +99,10 @@ function seed(): DB {
 }
 
 // ---------- store plumbing ----------
+const emptyDB = (): DB => ({ staff: [], pins: {}, days: {}, cleanings: [], events: [], chat: [], chatRead: {} });
+
 function load(): DB {
+  if (REMOTE) return emptyDB();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return JSON.parse(raw) as DB;
@@ -105,14 +114,16 @@ let db: DB = load();
 const listeners = new Set<() => void>();
 let channel: BroadcastChannel | null = null;
 try { channel = new BroadcastChannel(KEY); } catch { /* not supported */ }
-channel?.addEventListener('message', () => { db = load(); listeners.forEach(l => l()); });
+if (!REMOTE) channel?.addEventListener('message', () => { db = load(); listeners.forEach(l => l()); });
 
 function commit(mutate: (d: DB) => void) {
   const next = structuredClone(db);
   mutate(next);
   db = next;
-  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* full or unavailable */ }
-  channel?.postMessage('changed');
+  if (!REMOTE) {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* full or unavailable */ }
+    channel?.postMessage('changed');
+  }
   listeners.forEach(l => l());
 }
 
@@ -130,14 +141,146 @@ export function resetDemo() {
 export function getSession(): string | null {
   try { return localStorage.getItem(SESSION_KEY); } catch { return null; }
 }
-export function login(staffId: string, pin: string): boolean {
-  const s = db.staff.find(x => x.id === staffId && x.active);
-  if (!s || db.pins[staffId] !== pin) return false;
-  try { localStorage.setItem(SESSION_KEY, staffId); } catch { /* ignore */ }
-  return true;
+export type LoginResult = 'ok' | 'bad' | 'locked' | 'error';
+export async function login(staffId: string, pin: string): Promise<LoginResult> {
+  if (!REMOTE) {
+    const s = db.staff.find(x => x.id === staffId && x.active);
+    if (!s || db.pins[staffId] !== pin) return 'bad';
+    try { localStorage.setItem(SESSION_KEY, staffId); } catch { /* ignore */ }
+    return 'ok';
+  }
+  try {
+    const r = await callFn<{ access_token?: string; refresh_token?: string }>('pin-login', { staff_id: staffId, pin });
+    if (r.status === 429) return 'locked';
+    if (r.status === 401) return 'bad';
+    if (r.status !== 200 || !r.data.access_token) return 'error';
+    const { error } = await supa!.auth.setSession({ access_token: r.data.access_token, refresh_token: r.data.refresh_token! });
+    if (error) return 'error';
+    try { localStorage.setItem(SESSION_KEY, staffId); } catch { /* ignore */ }
+    await hydrate();
+    return 'ok';
+  } catch { return 'error'; }
 }
 export function logout() {
   try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+  if (REMOTE) {
+    void supa!.auth.signOut();
+    live?.unsubscribe(); live = null;
+    db = emptyDB(); listeners.forEach(l => l());
+    void loadLoginList();
+  }
+}
+
+// ---------- server sync (only with Supabase) ----------
+const errorListeners = new Set<(msg: string) => void>();
+export const onSyncError = (fn: (msg: string) => void) => { errorListeners.add(fn); return () => { errorListeners.delete(fn); }; };
+function failed(e: unknown) {
+  console.error(e);
+  errorListeners.forEach(f => f(String((e as { message?: string })?.message ?? e)));
+  void hydrate(); // put the screen back to what the server has
+}
+/** Run a server call after the screen was already updated. */
+function save(fn: () => PromiseLike<{ error: unknown } | unknown>) {
+  if (!REMOTE) return;
+  Promise.resolve(fn()).then(r => { const err = (r as { error?: unknown })?.error; if (err) failed(err); }, failed);
+}
+
+let loadedFrom = '';
+let live: ReturnType<NonNullable<typeof supa>['channel']> | null = null;
+
+/** Names for the login screen (no PINs). */
+export async function loadLoginList() {
+  if (!REMOTE) return;
+  const { data } = await supa!.rpc('login_list');
+  if (data) commit(d => { d.staff = (data as unknown[]).map(fromStaff); });
+}
+
+/** After the app opens: is there a saved login? Returns the staff id or null. */
+export async function restoreSession(): Promise<string | null> {
+  if (!REMOTE) return getSession();
+  const { data } = await supa!.auth.getSession();
+  const id = getSession();
+  if (!data.session || !id) { await loadLoginList(); return null; }
+  const ok = await hydrate();
+  if (!ok || !db.staff.find(s => s.id === id && s.active)) { logout(); return null; }
+  return id;
+}
+
+async function hydrate(): Promise<boolean> {
+  if (!REMOTE) return true;
+  const today = todayKey();
+  const from = shiftDate(today, -45);
+  await supa!.rpc('ensure_day', { d: today });
+  const [staff, days, cl, ev, chat, reads] = await Promise.all([
+    supa!.from('staff').select('*'),
+    supa!.from('room_day').select('*').gte('date', from),
+    supa!.from('cleaning').select('*').gte('date', from),
+    supa!.from('room_event').select('*').gte('date', shiftDate(today, -30)),
+    supa!.from('chat_message').select('*').order('at', { ascending: false }).limit(300),
+    supa!.from('chat_read').select('*'),
+  ]);
+  if (staff.error || !staff.data?.length) return false;
+  loadedFrom = from;
+  commit(d => {
+    d.staff = staff.data.map(fromStaff);
+    d.days = {};
+    (days.data ?? []).forEach(r => { (d.days[r.date] ??= {})[r.room] = fromDay(r); });
+    d.cleanings = (cl.data ?? []).map(fromCleaning);
+    d.events = (ev.data ?? []).map(fromEvent);
+    d.chat = (chat.data ?? []).map(fromChat).reverse();
+    d.chatRead = Object.fromEntries((reads.data ?? []).map(r => [r.staff_id, new Date(r.at).getTime()]));
+  });
+  subscribe();
+  return true;
+}
+
+/** Make sure older days are loaded (board history, reports). */
+export async function ensureLoaded(fromDate: string) {
+  if (!REMOTE || !loadedFrom || fromDate >= loadedFrom) return;
+  const until = loadedFrom;
+  loadedFrom = fromDate;
+  const [days, cl] = await Promise.all([
+    supa!.from('room_day').select('*').gte('date', fromDate).lt('date', until),
+    supa!.from('cleaning').select('*').gte('date', fromDate).lt('date', until),
+  ]);
+  commit(d => {
+    (days.data ?? []).forEach(r => { (d.days[r.date] ??= {})[r.room] = fromDay(r); });
+    const have = new Set(d.cleanings.map(c => c.id));
+    (cl.data ?? []).forEach(r => { if (!have.has(r.id)) d.cleanings.push(fromCleaning(r)); });
+  });
+}
+
+function subscribe() {
+  if (live) return;
+  type Row = Record<string, unknown>;
+  type Change = { eventType: string; new: Row; old: Row };
+  const upsert = <T extends { id: string }>(list: T[], item: T) => { const i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = item; else list.push(item); };
+  live = supa!.channel('airhotel')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'cleaning' }, (p: Change) => commit(d => {
+      if (p.eventType === 'DELETE') d.cleanings = d.cleanings.filter(c => c.id !== p.old.id);
+      else upsert(d.cleanings, fromCleaning(p.new));
+    }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'room_day' }, (p: Change) => commit(d => {
+      if (p.eventType === 'DELETE') { delete d.days[p.old.date as string]?.[p.old.room as string]; return; }
+      (d.days[p.new.date as string] ??= {})[p.new.room as string] = fromDay(p.new);
+    }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'room_event' }, (p: Change) => commit(d => {
+      if (p.eventType === 'DELETE') d.events = d.events.filter(e => e.id !== p.old.id);
+      else { const e = fromEvent(p.new); const old = d.events.find(x => x.id === e.id); if (old?.photo?.startsWith('data:') && e.photo) e.photo = old.photo; upsert(d.events, e); }
+    }))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_message' }, (p: Change) => commit(d => {
+      if (!d.chat.some(m => m.id === p.new.id)) d.chat.push(fromChat(p.new));
+    }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_read' }, (p: Change) => commit(d => {
+      if (p.new?.staff_id) d.chatRead[p.new.staff_id as string] = new Date(p.new.at as string).getTime();
+    }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'staff' }, (p: Change) => commit(d => {
+      if (p.eventType === 'DELETE') d.staff = d.staff.filter(s => s.id !== p.old.id);
+      else upsert(d.staff, fromStaff(p.new));
+    }))
+    .subscribe();
+  // Coming back to the app after the phone slept: refresh everything.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && getSession()) void hydrate(); });
 }
 
 // ---------- reads ----------
@@ -147,7 +290,7 @@ export function dayPlan(d: DB, date: string): Record<string, RoomDay> {
   return d.days[date] ?? {};
 }
 export function roomDay(d: DB, date: string, room: string): RoomDay {
-  return d.days[date]?.[room] ?? (d.days[date] ? EMPTY_DAY : carryOver(d, date, room));
+  return d.days[date]?.[room] ?? carryOver(d, date, room);
 }
 /** A day nobody has planned yet: guests who were staying yesterday are still staying. */
 function carryOver(d: DB, date: string, room: string): RoomDay {
@@ -192,22 +335,30 @@ export function setRoomPlan(date: string, rooms: string[], patch: Partial<RoomDa
     ensureDay(d, date);
     rooms.forEach(r => { d.days[date][r] = { ...(d.days[date][r] ?? EMPTY_DAY), ...patch }; });
   });
+  save(() => supa!.from('room_day').upsert(rooms.map(r => toDay(date, r, db.days[date][r]))));
 }
 
 export function startCleaning(date: string, room: string, cleanerId: string): 'ok' | 'busy' | 'taken' {
   if (activeCleaningOf(db, cleanerId)) return 'busy';
   const cur = cleaningsFor(db, date, room).find(c => c.status === 'active');
   if (cur) return 'taken';
+  const id = uid();
   commit(d => {
     ensureDay(d, date);
     const plan = d.days[date][room];
     // Starting means the guest is out.
     if (plan.task === 'checkout') plan.guestOut = true;
     d.cleanings.push({
-      id: uid(), date, room, cleanerId, startedAt: Date.now(), status: 'active',
+      id, date, room, cleanerId, startedAt: Date.now(), status: 'active',
       task: plan.task === 'none' ? 'checkout' : plan.task,
     });
   });
+  if (REMOTE) {
+    supa!.rpc('start_cleaning', { p_id: id, d: date, p_room: room }).then(({ data, error }) => {
+      if (error) failed(error);
+      else if (data !== 'ok') failed(new Error(data === 'taken' ? 'taken' : 'busy'));
+    }, failed);
+  }
   return 'ok';
 }
 
@@ -216,6 +367,7 @@ export function finishCleaning(id: string) {
     const c = d.cleanings.find(x => x.id === id);
     if (c && c.status === 'active') { c.status = 'done'; c.finishedAt = Date.now(); }
   });
+  save(() => supa!.rpc('finish_cleaning', { p_id: id }));
 }
 
 /** Undo a finish (back to running) or cancel a start (removes it). */
@@ -225,6 +377,7 @@ export function undoCleaning(id: string, mode: 'unfinish' | 'cancel') {
     const c = d.cleanings.find(x => x.id === id);
     if (c) { c.status = 'active'; delete c.finishedAt; }
   });
+  save(() => supa!.rpc('undo_cleaning', { p_id: id, mode }));
 }
 
 export function inspect(id: string, by: string, ok: boolean, note?: string) {
@@ -235,14 +388,17 @@ export function inspect(id: string, by: string, ok: boolean, note?: string) {
     c.inspectedBy = by;
     c.inspectNote = ok ? undefined : note;
   });
+  save(() => supa!.from('cleaning').update({ status: ok ? 'approved' : 'rejected', inspected_by: by, inspect_note: ok ? null : note ?? null }).eq('id', id));
 }
 
 export function updateCleaning(id: string, patch: Partial<Pick<Cleaning, 'cleanerId' | 'task'>>) {
   commit(d => { const c = d.cleanings.find(x => x.id === id); if (c) Object.assign(c, patch); });
+  save(() => supa!.from('cleaning').update({ ...(patch.cleanerId ? { cleaner_id: patch.cleanerId } : {}), ...(patch.task ? { task: patch.task } : {}) }).eq('id', id));
 }
 
 export function deleteCleaning(id: string) {
   commit(d => { d.cleanings = d.cleanings.filter(x => x.id !== id); });
+  save(() => supa!.from('cleaning').delete().eq('id', id));
 }
 
 /** Admin adds a cleaning someone forgot to record. */
@@ -256,45 +412,73 @@ export function addManualCleaning(date: string, room: string, cleanerId: string,
       startedAt: finishedAt - minutes * 60000, finishedAt, status: 'done',
     });
   });
+  const added = db.cleanings[db.cleanings.length - 1];
+  save(() => supa!.from('cleaning').insert(toCleaning(added)));
 }
 
 export function addEvent(date: string, room: string, by: string, kind: EventKind, note?: string, photo?: string) {
+  const id = uid();
   commit(d => {
     ensureDay(d, date);
     if (kind === 'guest_out') d.days[date][room].guestOut = true;
-    d.events.push({ id: uid(), date, room, by, kind, note, photo, at: Date.now() });
+    d.events.push({ id, date, room, by, kind, note, photo, at: Date.now() });
+  });
+  save(async () => {
+    const path = photo ? await uploadPhoto(id, photo) : null;
+    return supa!.rpc('report_event', { p_id: id, d: date, p_room: room, p_kind: kind, p_note: note ?? '', p_photo: path });
   });
 }
 
 export function resolveEvent(id: string) {
   commit(d => { const e = d.events.find(x => x.id === id); if (e) e.resolved = true; });
+  save(() => supa!.from('room_event').update({ resolved: true }).eq('id', id));
 }
 
 export function removeEvent(id: string) {
   commit(d => { d.events = d.events.filter(x => x.id !== id); });
+  save(() => supa!.from('room_event').delete().eq('id', id));
 }
 
 export function sendChat(by: string, text: string) {
-  commit(d => { d.chat.push({ id: uid(), by, text, at: Date.now() }); if (d.chat.length > 500) d.chat.shift(); d.chatRead[by] = Date.now(); });
+  const id = uid();
+  commit(d => { d.chat.push({ id, by, text, at: Date.now() }); if (d.chat.length > 500) d.chat.shift(); d.chatRead[by] = Date.now(); });
+  save(async () => {
+    const r = await supa!.from('chat_message').insert({ id, by, text });
+    if (!r.error) await supa!.from('chat_read').upsert({ staff_id: by, at: new Date().toISOString() });
+    return r;
+  });
 }
 export function markChatRead(by: string) {
   commit(d => { d.chatRead[by] = Date.now(); });
+  save(() => supa!.from('chat_read').upsert({ staff_id: by, at: new Date().toISOString() }));
 }
 
 export function setLang(staffId: string, lang: Lang) {
   commit(d => { const s = d.staff.find(x => x.id === staffId); if (s) s.lang = lang; });
+  save(() => supa!.rpc('set_my_lang', { l: lang }));
 }
 
-export function addStaff(name: string, role: Staff['role'], pin: string, lang: Lang) {
+export async function addStaff(name: string, role: Staff['role'], pin: string, lang: Lang): Promise<boolean> {
+  if (REMOTE) {
+    const r = await callFn('staff-admin', { action: 'create', name, role, pin, lang });
+    if (r.status !== 200) return false;
+    const { data } = await supa!.from('staff').select('*');
+    if (data) commit(d => { d.staff = data.map(fromStaff); });
+    return true;
+  }
   commit(d => {
     const id = 's' + uid();
     d.staff.push({ id, name, role, lang, active: true, color: COLORS[d.staff.length % COLORS.length] });
     d.pins[id] = pin;
   });
+  return true;
 }
-export function setPin(staffId: string, pin: string) {
+export async function setPin(staffId: string, pin: string): Promise<boolean> {
+  if (REMOTE) return (await callFn('staff-admin', { action: 'set_pin', staff_id: staffId, pin })).status === 200;
   commit(d => { d.pins[staffId] = pin; });
+  return true;
 }
 export function setActive(staffId: string, active: boolean) {
   commit(d => { const s = d.staff.find(x => x.id === staffId); if (s) s.active = active; });
+  if (REMOTE) callFn('staff-admin', { action: 'set_active', staff_id: staffId, active }).then(r => { if (r.status !== 200) failed(new Error('staff')); }, failed);
 }

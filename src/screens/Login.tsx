@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Delete } from 'lucide-react';
-import { login, resetDemo, useDB } from '../data/store';
+import { REMOTE, loadLoginList, login, resetDemo, useDB } from '../data/store';
 import type { Lang, Staff } from '../data/types';
 import { LANG_NAMES, makeT } from '../i18n';
 import { useConfirm } from '../ui';
@@ -12,7 +12,10 @@ export default function Login({ onIn }: { onIn: (id: string) => void }) {
   });
   const [who, setWho] = useState<Staff | null>(null);
   const [pin, setPin] = useState('');
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<false | 'bad' | 'locked' | 'error'>(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { void loadLoginList(); }, []);
   const { t } = makeT(who?.lang ?? lang);
   const ask = useConfirm();
 
@@ -20,8 +23,15 @@ export default function Login({ onIn }: { onIn: (id: string) => void }) {
 
   useEffect(() => {
     if (pin.length !== 4 || !who) return;
-    if (login(who.id, pin)) onIn(who.id);
-    else { setErr(true); setTimeout(() => { setPin(''); }, 350); }
+    let alive = true;
+    setBusy(true);
+    login(who.id, pin).then(r => {
+      if (!alive) return;
+      setBusy(false);
+      if (r === 'ok') onIn(who.id);
+      else { setErr(r); setTimeout(() => setPin(''), 350); }
+    });
+    return () => { alive = false; };
   }, [pin, who, onIn]);
 
   useEffect(() => {
@@ -83,16 +93,18 @@ export default function Login({ onIn }: { onIn: (id: string) => void }) {
               <button onClick={() => press('0')}>0</button>
               <button onClick={() => setPin(p => p.slice(0, -1))} aria-label="⌫"><Delete size={24} /></button>
             </div>
-            <div className="pin-error" role="alert">{err ? t('wrongPin') : ''}</div>
+            <div className="pin-error" role="alert">
+              {busy ? <span className="muted">{t('loading')}</span> : err === 'bad' ? t('wrongPin') : err === 'locked' ? t('tooMany') : err === 'error' ? t('loginError') : ''}
+            </div>
           </>
         )}
       </div>
 
-      <div className="demo-note">
+      {!REMOTE && <div className="demo-note">
         {t('demoHint')}
         <br />
         <button onClick={async () => { if (await ask(t('resetDemo') + '?', t('resetDemo'), t('cancel'), true)) resetDemo(); }}>{t('resetDemo')}</button>
-      </div>
+      </div>}
     </div>
   );
 }

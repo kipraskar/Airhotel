@@ -3,6 +3,7 @@ import { BedSingle, PawPrint, Crown, Ban, MessageSquareWarning } from 'lucide-re
 import type { I18n } from './i18n';
 import type { RoomDay, RoomState, Staff } from './data/types';
 import type { Room } from './data/rooms';
+import { photoUrl } from './data/remote';
 
 // ---------- i18n + current user ----------
 export interface Ctx { i: I18n; me: Staff }
@@ -150,7 +151,20 @@ export function RoomTile({ room, plan, state, who, onClick, selected, selecting 
   );
 }
 
-// ---------- photos: shrink before storing ----------
+// ---------- photos ----------
+export function Photo({ path, ...rest }: { path: string } & Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'>) {
+  const [src, setSrc] = useState(path.startsWith('data:') ? path : '');
+  useEffect(() => { let on = true; photoUrl(path).then(u => on && setSrc(u)); return () => { on = false; }; }, [path]);
+  return src ? <img src={src} alt="" {...rest} /> : <span style={{ display: 'inline-block', width: 64, height: 64, borderRadius: 10, background: 'var(--border)' }} />;
+}
+export const photoUrlNow = photoUrl;
+export function usePhotoUrl(path?: string | null) {
+  const [src, setSrc] = useState('');
+  useEffect(() => { if (!path) return; let on = true; photoUrl(path).then(u => on && setSrc(u)); return () => { on = false; }; }, [path]);
+  return src;
+}
+
+// shrink before storing
 export async function compressImage(file: File, maxSide = 1280, quality = 0.75): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
