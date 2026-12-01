@@ -6,18 +6,18 @@ import {
 } from '../data/store';
 import { ROOMS, type Room } from '../data/rooms';
 import type { RoomState } from '../data/types';
-import { ExtrasIcons, RoomTile, Sheet, StatePill, compressImage, fmtDuration, useApp, useConfirm, useNow, useToast } from '../ui';
+import { ExtrasIcons, RoomTile, Sheet, StatePill, compressImage, fmtDuration, useApp, useNow, useToast } from '../ui';
 import Chat, { useChatUnread } from './Chat';
 import SettingsSheet from './Settings';
 
 type Filter = 'all' | 'A' | 'B';
 const ORDER: Record<RoomState, number> = { redo: 0, todo: 1, guest_in: 2, dnd: 3, cleaning: 4, done: 5, approved: 6, none: 7 };
+const numeric = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 export default function Cleaner({ onLogout }: { onLogout: () => void }) {
   const { i, me } = useApp();
   const db = useDB();
   const toast = useToast();
-  const ask = useConfirm();
   const date = todayKey();
   const [open, setOpen] = useState<Room | null>(null);
   const [problemFor, setProblemFor] = useState<Room | null>(null);
@@ -35,13 +35,15 @@ export default function Cleaner({ onLogout }: { onLogout: () => void }) {
   const rooms = useMemo(() => ROOMS
     .filter(r => filter === 'all' || r.building === filter)
     .map(r => ({ r, ...roomState(db, date, r.num), plan: roomDay(db, date, r.num) }))
-    .filter(x => showAll || ['todo', 'guest_in', 'dnd'].includes(x.state))
-    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.r.floor - b.r.floor || a.r.num.localeCompare(b.r.num, undefined, { numeric: true })),
+    .filter(x => showAll || ['todo', 'dnd'].includes(x.state))
+    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.r.floor - b.r.floor || numeric(a.r.num, b.r.num)),
   [db, date, filter, showAll]);
+  // Rooms with a guest arriving today come first; free ones (guest already left) at the very top.
+  const arrivals = rooms.filter(x => x.plan.task === 'arrival' && (x.state === 'todo' || x.state === 'dnd'))
+    .sort((a, b) => Number(b.plan.guestOut) - Number(a.plan.guestOut) || numeric(a.r.num, b.r.num));
+  const others = rooms.filter(x => !arrivals.includes(x));
 
   const doStart = async (room: Room) => {
-    const plan = roomDay(db, date, room.num);
-    if (plan.task === 'checkout' && !plan.guestOut && !(await ask(i.t('guestStillIn'), i.t('start'), i.t('cancel')))) return;
     const res = startCleaning(date, room.num, me.id);
     if (res === 'busy') { toast({ text: i.t('finishCurrentFirst', { room: active?.room ?? '' }) }); return; }
     if (res === 'taken') return;
@@ -97,18 +99,6 @@ export default function Cleaner({ onLogout }: { onLogout: () => void }) {
           </>
         )}
 
-        <div className="section-title">{i.t('myDone')}<span className="count">{done.length}</span></div>
-        {done.length ? (
-          <div className="done-list">
-            {done.map(c => (
-              <button key={c.id} className="done-chip" onClick={() => setOpen(ROOMS.find(r => r.num === c.room) ?? null)}>
-                <CheckCircle2 size={16} color="#16A34A" />{c.room}
-                <span className="muted small">{c.finishedAt ? Math.round((c.finishedAt - c.startedAt) / 60000) + ' ' + i.t('minutes') : ''}</span>
-              </button>
-            ))}
-          </div>
-        ) : <div className="muted small" style={{ padding: '0 2px' }}>{i.t('noneYet')}</div>}
-
         <div className="section-title">{i.t('freeRooms')}<span className="count">{rooms.length}</span></div>
         <div className="chips" role="group">
           <button className="chip" aria-pressed={filter === 'all'} onClick={() => setF('all')}>{i.t('allBuildings')}</button>
@@ -116,8 +106,19 @@ export default function Cleaner({ onLogout }: { onLogout: () => void }) {
           <button className="chip" aria-pressed={filter === 'B'} onClick={() => setF('B')}>{i.t('building')} B</button>
           <button className="chip" aria-pressed={showAll} onClick={() => setShowAll(v => !v)}>{i.t('showAll')}</button>
         </div>
+        {arrivals.length > 0 && (
+          <section>
+            <div className="floor-label prio-title">{i.t('arrivalsFirst')} ({arrivals.length})</div>
+            <div className="tiles">
+              {arrivals.map(x => (
+                <RoomTile key={x.r.num} room={x.r} plan={x.plan} state={x.state} onClick={() => setOpen(x.r)} />
+              ))}
+            </div>
+          </section>
+        )}
+        {arrivals.length > 0 && others.length > 0 && <div className="floor-label" style={{ marginTop: 24 }}>{i.t('otherRooms')}</div>}
         {[1, 2].map(floor => {
-          const list = rooms.filter(x => x.r.floor === floor);
+          const list = others.filter(x => x.r.floor === floor);
           if (!list.length) return null;
           return (
             <section key={floor}>
@@ -133,6 +134,19 @@ export default function Cleaner({ onLogout }: { onLogout: () => void }) {
           );
         })}
         {!rooms.length && <div className="empty">{i.t('noRooms')}</div>}
+
+        <div className="section-title">{i.t('myDone')}<span className="count">{done.length}</span></div>
+        {done.length ? (
+          <div className="done-list">
+            {done.map(c => (
+              <button key={c.id} className="done-chip" onClick={() => setOpen(ROOMS.find(r => r.num === c.room) ?? null)}>
+                <CheckCircle2 size={16} color="#16A34A" />{c.room}
+                <span className="muted small">{c.finishedAt ? Math.round((c.finishedAt - c.startedAt) / 60000) + ' ' + i.t('minutes') : ''}</span>
+              </button>
+            ))}
+          </div>
+        ) : <div className="muted small" style={{ padding: '0 2px' }}>{i.t('noneYet')}</div>}
+
       </main>
 
       {open && <CleanerRoomSheet room={open} onClose={() => setOpen(null)} onStart={doStart} onFinish={doFinish}
@@ -218,7 +232,7 @@ function CleanerRoomSheet({ room, onClose, onStart, onFinish, onProblem }: {
         )}
         {myActive && !mineActive && <div className="muted small" style={{ textAlign: 'center' }}>{i.t('finishCurrentFirst', { room: myActive.room })}</div>}
 
-        {plan.task === 'checkout' && !plan.guestOut && (
+        {(plan.task === 'arrival' || plan.task === 'deep') && !plan.guestOut && state === 'todo' && (
           <button className="btn block" onClick={() => { addEvent(date, room.num, me.id, 'guest_out'); toast({ text: i.t('sent') }); onClose(); }}>
             <DoorOpen size={20} />{i.t('guestLeft')}
           </button>

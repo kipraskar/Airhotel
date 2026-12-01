@@ -132,21 +132,23 @@ export function ExtrasIcons({ plan, room, size = 15 }: { plan: RoomDay; room?: R
   );
 }
 
-export function RoomTile({ room, plan, state, who, onClick, selected, selecting }: {
-  room: Room; plan: RoomDay; state: RoomState; who?: string; onClick: () => void; selected?: boolean; selecting?: boolean;
+export function RoomTile({ room, plan, state, who, onClick, marking }: {
+  room: Room; plan: RoomDay; state: RoomState; who?: string; onClick: () => void; marking?: boolean;
 }) {
   const { i } = useApp();
-  const line = state === 'todo' || state === 'none' ? i.t(`task_${plan.task}`) : i.t(`st_${state}`);
+  // While marking, every tile shows its task so admins see what they've set.
+  const shownState = marking ? (plan.task === 'none' ? 'none' : 'todo') : state;
+  const line = shownState === 'todo' || shownState === 'none' ? i.t(`task_${plan.task}`) : i.t(`st_${state}`);
+  const free = !marking && state === 'todo' && plan.guestOut && plan.task !== 'stayover';
   return (
-    <button className={`tile st-${state}`} onClick={onClick} aria-pressed={selecting ? !!selected : undefined}
-      aria-label={`${room.num}, ${line}${who ? ', ' + who : ''}`}>
+    <button className={`tile st-${shownState} task-${plan.task}${marking ? ' marking' : ''}`} onClick={onClick}
+      aria-label={`${room.num}, ${line}${who ? ', ' + who : ''}${free ? ', ' + i.t('free') : ''}`}>
       <span className="num">{room.num}</span>
-      <span className="tline">{state === 'dnd' && <Ban size={13} />}{line}</span>
-      {state !== 'todo' && state !== 'none' && plan.task !== 'none' && <span className="tline" style={{ opacity: .75, fontWeight: 600 }}>{i.t(`task_${plan.task}`)}</span>}
-      {who && <span className="who">{who}</span>}
-      {selecting
-        ? <span className="sel-dot">{selected ? '✓' : ''}</span>
-        : <span className="icons"><ExtrasIcons plan={plan} room={room} size={14} /></span>}
+      <span className="tline">{shownState === 'dnd' && <Ban size={13} />}{line}</span>
+      {!marking && state !== 'todo' && state !== 'none' && plan.task !== 'none' && <span className="tline" style={{ opacity: .75, fontWeight: 600 }}>{i.t(`task_${plan.task}`)}</span>}
+      {free && <span className="free-tag">{i.t('free')}</span>}
+      {who && !marking && <span className="who">{who}</span>}
+      <span className="icons"><ExtrasIcons plan={plan} room={room} size={14} /></span>
     </button>
   );
 }

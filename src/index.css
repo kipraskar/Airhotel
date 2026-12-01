@@ -153,7 +153,7 @@ button { cursor: pointer; }
 .st-none { --bg-s: var(--s-none-bg); --fg-s: var(--s-none-fg); --bd-s: var(--s-none-bd); }
 .st-todo { --bg-s: var(--s-todo-bg); --fg-s: var(--s-todo-fg); --bd-s: var(--s-todo-bd); }
 .st-guest_in { --bg-s: var(--s-guest-bg); --fg-s: var(--s-guest-fg); --bd-s: var(--s-guest-bd); }
-.st-dnd { --bg-s: var(--s-dnd-bg); --fg-s: var(--s-dnd-fg); --bd-s: var(--s-dnd-bd); }
+.st-dnd { --bg-s: var(--s-guest-bg); --fg-s: var(--s-guest-fg); --bd-s: var(--s-guest-bd); }
 .st-cleaning { --bg-s: var(--s-clean-bg); --fg-s: var(--s-clean-fg); --bd-s: var(--s-clean-bd); }
 .st-done { --bg-s: var(--s-done-bg); --fg-s: var(--s-done-fg); --bd-s: var(--s-done-bd); }
 .st-approved { --bg-s: var(--s-ok-bg); --fg-s: var(--s-ok-fg); --bd-s: var(--s-ok-bd); }
@@ -168,7 +168,19 @@ button { cursor: pointer; }
   display: flex; flex-direction: column; gap: 4px;
 }
 .tile.st-none { border-style: dashed; }
-.tile.st-guest_in { border-style: dashed; }
+/* Arrivals waiting: the most urgent rooms in the morning. */
+.tile.st-todo.task-arrival { --bg-s: var(--s-dnd-bg); --fg-s: var(--s-dnd-fg); --bd-s: var(--s-dnd-bd); border-width: 3px; }
+.tile.marking { transition: transform .08s; }
+.tile.marking:active { transform: scale(.96); }
+.free-tag { align-self: flex-start; font-size: 11px; font-weight: 800; color: var(--s-done-fg); background: var(--s-done-bg); border: 1px solid var(--s-done-bd); border-radius: 6px; padding: 0 6px; }
+.task-arrival-pill { background: var(--s-dnd-bg); color: var(--s-dnd-fg); }
+.markseg { grid-template-columns: repeat(4, 1fr); }
+.markseg button { font-size: 13px; padding: 4px 2px; min-height: 56px; }
+.markseg button.mk-arrival[aria-pressed="true"] { border-color: var(--s-dnd-bd); background: var(--s-dnd-bg); color: var(--s-dnd-fg); }
+.markseg button.mk-deep[aria-pressed="true"] { border-color: var(--s-todo-bd); background: var(--s-todo-bg); color: var(--s-todo-fg); }
+.markseg button.mk-none[aria-pressed="true"] { border-color: var(--muted); background: var(--s-none-bg); color: var(--text); }
+@media (max-width: 420px) { .markseg { grid-template-columns: repeat(2, 1fr); } }
+.prio-title { color: var(--s-dnd-fg); }
 .tile .num { font-size: 19px; font-weight: 800; color: var(--text); letter-spacing: -.2px; }
 .tile .tline { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
 .tile .who { font-size: 12px; font-weight: 600; color: var(--text); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

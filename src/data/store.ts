@@ -8,7 +8,7 @@ import {
 } from './remote';
 export { REMOTE } from './remote';
 
-const KEY = 'airhotel-demo-v1';
+const KEY = 'airhotel-demo-v2';
 const SESSION_KEY = 'airhotel-session';
 
 // ---------- dates ----------
@@ -55,8 +55,8 @@ function seed(): DB {
     const plan: Record<string, RoomDay> = {};
     ROOMS.forEach(r => {
       const x = rand();
-      const task: Task = x < 0.38 ? 'checkout' : x < 0.66 ? 'stayover' : x < 0.71 ? 'deep' : 'none';
-      plan[r.num] = { task, guestOut: task === 'checkout' && rand() < 0.75, babyCot: rand() < 0.04, pets: rand() < 0.05, note: '' };
+      const task: Task = x < 0.25 ? 'arrival' : x < 0.4 ? 'deep' : x < 0.66 ? 'stayover' : 'none';
+      plan[r.num] = { task, guestOut: task !== 'stayover' && rand() < 0.6, babyCot: rand() < 0.04, pets: rand() < 0.05, note: '' };
     });
     days[date] = plan;
     const base = new Date(parseKey(date)); base.setHours(9, 0, 0, 0);
@@ -65,8 +65,7 @@ function seed(): DB {
       const p = plan[r.num];
       if (p.task === 'none') return;
       if (back === 0 && rand() < 0.55) return; // today: still to do
-      if (p.task === 'checkout' && !p.guestOut) return;
-      const mins = p.task === 'deep' ? 45 + rand() * 30 : p.task === 'checkout' ? 22 + rand() * 15 : 10 + rand() * 8;
+      const mins = p.task === 'stayover' ? 10 + rand() * 8 : 22 + rand() * 20;
       t += 4 * 60000 + rand() * 6 * 60000;
       const startedAt = back === 0 ? Math.min(t, Date.now() - 3600000) : t;
       cleanings.push({
@@ -78,8 +77,8 @@ function seed(): DB {
   }
   // Today: one active, one rejected
   const todayPlan = days[today];
-  const free = ROOMS.filter(r => todayPlan[r.num].task === 'checkout' && todayPlan[r.num].guestOut && !cleanings.some(c => c.date === today && c.room === r.num));
-  if (free[0]) cleanings.push({ id: uid(), date: today, room: free[0].num, cleanerId: 'c2', task: 'checkout', startedAt: Date.now() - 11 * 60000, status: 'active' });
+  const free = ROOMS.filter(r => todayPlan[r.num].task === 'arrival' && !cleanings.some(c => c.date === today && c.room === r.num));
+  if (free[0]) cleanings.push({ id: uid(), date: today, room: free[0].num, cleanerId: 'c2', task: 'arrival', startedAt: Date.now() - 11 * 60000, status: 'active' });
   const doneToday = cleanings.filter(c => c.date === today && c.status === 'done');
   if (doneToday[0]) { doneToday[0].status = 'rejected'; doneToday[0].cleanerId = 'c1'; doneToday[0].inspectNote = 'Nenuvalytas veidrodis vonioje'; doneToday[0].inspectedBy = 'admin'; }
 
@@ -314,7 +313,6 @@ export function roomState(d: DB, date: string, room: string): { state: RoomState
   const plan = roomDay(d, date, room);
   if (plan.task === 'none') return { state: 'none' };
   if (d.events.some(e => e.date === date && e.room === room && e.kind === 'dnd')) return { state: 'dnd' };
-  if (plan.task === 'checkout' && !plan.guestOut) return { state: 'guest_in' };
   return { state: 'todo' };
 }
 
@@ -347,10 +345,10 @@ export function startCleaning(date: string, room: string, cleanerId: string): 'o
     ensureDay(d, date);
     const plan = d.days[date][room];
     // Starting means the guest is out.
-    if (plan.task === 'checkout') plan.guestOut = true;
+    if (plan.task !== 'stayover') plan.guestOut = true;
     d.cleanings.push({
       id, date, room, cleanerId, startedAt: Date.now(), status: 'active',
-      task: plan.task === 'none' ? 'checkout' : plan.task,
+      task: plan.task === 'none' ? 'deep' : plan.task,
     });
   });
   if (REMOTE) {
@@ -408,7 +406,7 @@ export function addManualCleaning(date: string, room: string, cleanerId: string,
     const task = d.days[date][room].task;
     const finishedAt = date === todayKey() ? Date.now() : parseKey(date).getTime() + 12 * 3600000;
     d.cleanings.push({
-      id: uid(), date, room, cleanerId, task: task === 'none' ? 'checkout' : task,
+      id: uid(), date, room, cleanerId, task: task === 'none' ? 'deep' : task,
       startedAt: finishedAt - minutes * 60000, finishedAt, status: 'done',
     });
   });

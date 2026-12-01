@@ -59,7 +59,7 @@ export default function Admin({ onLogout }: { onLogout: () => void }) {
 
 type SF = 'all' | 'left' | 'cleaning' | 'done' | 'redo';
 const IN: Record<SF, RoomState[]> = {
-  all: [], left: ['todo', 'guest_in', 'dnd'], cleaning: ['cleaning'], done: ['done', 'approved'], redo: ['redo'],
+  all: [], left: ['todo', 'dnd'], cleaning: ['cleaning'], done: ['done', 'approved'], redo: ['redo'],
 };
 
 function Board() {
@@ -70,8 +70,8 @@ function Board() {
   const [building, setBuilding] = useState<'all' | 'A' | 'B'>('all');
   const [sf, setSf] = useState<SF>('all');
   const [q, setQ] = useState('');
-  const [selecting, setSelecting] = useState(false);
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [marking, setMarking] = useState(false);
+  const [markTask, setMarkTask] = useState<Task>('arrival');
   const [open, setOpen] = useState<Room | null>(null);
   const isToday = date === todayKey();
   useEffect(() => { void ensureLoaded(shiftDate(date, -1)); }, [date]);
@@ -85,12 +85,14 @@ function Board() {
     (sf === 'all' || IN[sf].includes(x.state)) &&
     (!q || x.r.num.toLowerCase().includes(q.toLowerCase())));
 
-  const toggleSel = (num: string) => setSel(s => { const n = new Set(s); if (n.has(num)) n.delete(num); else n.add(num); return n; });
-  const applyTask = (task: Task) => {
-    setRoomPlan(date, [...sel], { task, ...(task !== 'checkout' ? { guestOut: false } : {}) });
-    toast({ text: `${sel.size} → ${i.t(`task_${task}`)}` });
-    setSel(new Set()); setSelecting(false);
+  // Marking mode: tap a room to give it the chosen task; tap again to clear it. Saved at once.
+  const mark = (num: string, current: Task) => {
+    const task = current === markTask ? 'none' : markTask;
+    setRoomPlan(date, [num], { task, guestOut: false });
+    navigator.vibrate?.(15);
   };
+  const arrivalsLeft = all.filter(x => x.plan.task === 'arrival' && ['todo', 'dnd', 'cleaning', 'redo'].includes(x.state)).length;
+  void toast;
 
   return (
     <main className="page">
@@ -98,6 +100,7 @@ function Board() {
         <button className="btn" onClick={() => setDate(shiftDate(date, -1))} aria-label="-1"><ChevronLeft size={20} /></button>
         <div className="d">{isToday ? i.t('today') + ' · ' : ''}{i.date(parseKey(date))}</div>
         {!isToday && <button className="btn" onClick={() => setDate(todayKey())}>{i.t('today')}</button>}
+        {isToday && <button className="btn" onClick={() => setDate(shiftDate(date, 1))}>{i.t('tomorrow')}</button>}
         <button className="btn" onClick={() => setDate(shiftDate(date, 1))} aria-label="+1"><ChevronRight size={20} /></button>
       </div>
       {!isToday && <div className="past-banner">{i.t('pastDay')}</div>}
@@ -112,7 +115,16 @@ function Board() {
         ))}
       </div>
       <div className="progress" aria-label={i.t('progress')}><div style={{ width: `${needed ? (doneN / needed) * 100 : 0}%` }} /></div>
-      <div className="muted small" style={{ marginTop: 4 }}>{i.t('progress')}: {doneN}/{needed}</div>
+      <div className="row small" style={{ marginTop: 4, justifyContent: 'space-between' }}>
+        <span className="muted">{i.t('progress')}: {doneN}/{needed}</span>
+        {arrivalsLeft > 0 && <span className="pill task-arrival-pill">{i.t('arrivalsLeft', { n: arrivalsLeft })}</span>}
+      </div>
+
+      {!marking && (
+        <button className="btn primary big" style={{ marginTop: 14 }} onClick={() => { setMarking(true); setSf('all'); }}>
+          <CheckSquare size={22} />{i.t('markRooms')}
+        </button>
+      )}
 
       <div className="row wrap" style={{ marginTop: 14 }}>
         <input className="input grow" style={{ minWidth: 140, flexBasis: 160 }} value={q} onChange={e => setQ(e.target.value)} placeholder={i.t('search')} aria-label={i.t('search')} />
@@ -120,7 +132,6 @@ function Board() {
           {(['all', 'A', 'B'] as const).map(b => (
             <button key={b} className="chip" aria-pressed={building === b} onClick={() => setBuilding(b)}>{b === 'all' ? i.t('allBuildings') : `${i.t('building')} ${b}`}</button>
           ))}
-          <button className="chip" aria-pressed={selecting} onClick={() => { setSelecting(v => !v); setSel(new Set()); }}><CheckSquare size={16} />{i.t('select')}</button>
         </div>
       </div>
 
@@ -135,8 +146,8 @@ function Board() {
                 {list.map(x => (
                   <RoomTile key={x.r.num} room={x.r} plan={x.plan} state={x.state}
                     who={x.last ? staffById(db, x.last.cleanerId)?.name : undefined}
-                    selecting={selecting} selected={sel.has(x.r.num)}
-                    onClick={() => selecting ? toggleSel(x.r.num) : setOpen(x.r)} />
+                    marking={marking}
+                    onClick={() => marking ? mark(x.r.num, x.plan.task) : setOpen(x.r)} />
                 ))}
               </div>
             </section>
@@ -145,18 +156,18 @@ function Board() {
       ))}
       {!shown.length && <div className="empty">{i.t('noRooms')}</div>}
 
-      {selecting && (
+      {marking && (
         <div className="selbar">
           <div className="card">
-            <div className="row">
-              <b className="grow">{i.t('selected', { n: sel.size })}</b>
-              <button className="btn ghost" onClick={() => { setSelecting(false); setSel(new Set()); }} aria-label={i.t('cancel')}><X size={20} /></button>
-            </div>
-            <div className="seg" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-              {(['checkout', 'stayover', 'deep', 'none'] as Task[]).map(t => (
-                <button key={t} disabled={!sel.size} onClick={() => applyTask(t)} style={{ fontSize: 13 }}>{i.t(`task_${t}`)}</button>
+            <div className="small muted">{i.t('markHint')}</div>
+            <div className="seg markseg">
+              {(['arrival', 'deep', 'stayover', 'none'] as Task[]).map(t => (
+                <button key={t} aria-pressed={markTask === t} className={`mk-${t}`} onClick={() => setMarkTask(t)}>
+                  {i.t(`task_${t}`)} <span className="small">({all.filter(x => x.plan.task === t).length})</span>
+                </button>
               ))}
             </div>
+            <button className="btn primary block" onClick={() => setMarking(false)}><X size={18} />{i.t('done')}</button>
           </div>
         </div>
       )}

@@ -39,12 +39,12 @@ export default function AdminRoomSheet({ room, date, onClose }: { room: Room; da
       <div className="sheet-section">
         <div className="label">{i.t('todayPlan')}</div>
         <div className="seg">
-          {(['checkout', 'stayover', 'deep', 'none'] as Task[]).map(t => (
+          {(['arrival', 'deep', 'stayover', 'none'] as Task[]).map(t => (
             <button key={t} aria-pressed={plan.task === t} onClick={() => set({ task: t })}>{i.t(`task_${t}`)}</button>
           ))}
         </div>
         <div className="stack" style={{ marginTop: 10 }}>
-          {plan.task === 'checkout' && <Toggle on={plan.guestOut} onChange={v => set({ guestOut: v })}>{i.t('guestLeft')}</Toggle>}
+          {(plan.task === 'arrival' || plan.task === 'deep') && <Toggle on={plan.guestOut} onChange={v => set({ guestOut: v })}>{i.t('guestLeft')}</Toggle>}
           <Toggle on={plan.babyCot} onChange={v => set({ babyCot: v })}>{i.t('babyCot')}</Toggle>
           <Toggle on={plan.pets} onChange={v => set({ pets: v })}>{i.t('pets')}</Toggle>
           <label className="small muted" htmlFor="rnote" style={{ fontWeight: 700 }}>{i.t('roomNote')}</label>

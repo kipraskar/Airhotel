@@ -38,7 +38,7 @@ Database changes: add a new file in `supabase/migrations/` and apply it with `np
 
 ## How it works
 
-- **Room plan per day** (admin/manager): checkout / stayover / deep clean / none, plus baby cot, pets, note. A day starts with yesterday's stay-overs still marked as stay-over.
+- **Room plan per day** (admin/manager): Įvažiuojantis (guest arrives today – cleaned first) / Kapitalinis / Gyvenamas / Nereikia, plus baby cot, pets, note. Night-shift admins use "Žymėti kambarius": pick a task, tap rooms (tap again to clear); "Rytoj" opens tomorrow. A day starts with yesterday's stay-overs still marked as stay-over.
 - **Cleaning** (cleaner): Start → Done. Each cleaning is its own record (who, room, task, start, finish), so a room cleaned twice counts twice. The timer runs on the server clock and survives closing the app. "Undo" works for 15 minutes.
 - **Inspection** (admin/manager): approve, or send back with a note; the cleaner sees it at the top of her screen.
 - **Events**: guest refused entry, guest left, problems with a photo (photos are shrunk on the phone, stored privately).

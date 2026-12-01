@@ -11,7 +11,8 @@ export interface Staff {
 }
 
 /** What a room needs today. Set by admins. */
-export type Task = 'none' | 'checkout' | 'stayover' | 'deep';
+/** arrival = a guest arrives today, clean first. deep = full clean, nobody arriving. */
+export type Task = 'none' | 'arrival' | 'stayover' | 'deep';
 
 /** Per-room, per-day plan. */
 export interface RoomDay {
