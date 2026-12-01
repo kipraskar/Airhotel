@@ -1,0 +1,74 @@
+export type Role = 'cleaner' | 'admin' | 'manager';
+export type Lang = 'lt' | 'uk' | 'ru';
+
+export interface Staff {
+  id: string;
+  name: string;
+  role: Role;
+  color: string;
+  lang: Lang;
+  active: boolean;
+}
+
+/** What a room needs today. Set by admins. */
+export type Task = 'none' | 'checkout' | 'stayover' | 'deep';
+
+/** Per-room, per-day plan. */
+export interface RoomDay {
+  task: Task;
+  guestOut: boolean;
+  babyCot: boolean;
+  pets: boolean;
+  note: string;
+}
+
+export type CleaningStatus = 'active' | 'done' | 'approved' | 'rejected';
+
+/** One cleaning of one room by one person. Reports are built from these. */
+export interface Cleaning {
+  id: string;
+  date: string; // YYYY-MM-DD
+  room: string;
+  cleanerId: string;
+  task: Task;
+  startedAt: number;
+  finishedAt?: number;
+  status: CleaningStatus;
+  inspectNote?: string;
+  inspectedBy?: string;
+}
+
+export type EventKind = 'dnd' | 'problem' | 'guest_out';
+
+export interface RoomEvent {
+  id: string;
+  date: string;
+  room: string;
+  by: string;
+  kind: EventKind;
+  note?: string;
+  photo?: string;
+  at: number;
+  resolved?: boolean;
+}
+
+export interface ChatMsg {
+  id: string;
+  by: string;
+  text: string;
+  at: number;
+}
+
+export interface DB {
+  staff: Staff[];
+  /** Demo only. In production PINs live on the server and are never sent to phones. */
+  pins: Record<string, string>;
+  days: Record<string, Record<string, RoomDay>>;
+  cleanings: Cleaning[];
+  events: RoomEvent[];
+  chat: ChatMsg[];
+  chatRead: Record<string, number>;
+}
+
+/** What the board shows for a room. Derived, never stored. */
+export type RoomState = 'none' | 'todo' | 'guest_in' | 'dnd' | 'cleaning' | 'done' | 'approved' | 'redo';
