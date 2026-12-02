@@ -261,7 +261,7 @@ function StaffAdmin() {
         <input value={name} onChange={e => setName(e.target.value)} placeholder={s.t('name')} aria-label={s.t('name')} maxLength={30} />
         <input inputMode="numeric" maxLength={4} value={pin} onChange={e => setPinV(e.target.value.replace(/\D/g, ''))} placeholder={s.t('pin4')} aria-label={s.t('pin4')} style={{ maxWidth: 110 }} />
         <select value={role} onChange={e => setRole(e.target.value as Role)} aria-label="Role">
-          {(['cleaner', 'manager', 'admin'] as Role[]).map(r => <option key={r} value={r}>{s.t(`role_${r}`)}</option>)}
+          {(['cleaner', 'admin'] as Role[]).map(r => <option key={r} value={r}>{s.t(`role_${r}`)}</option>)}
         </select>
         <select value={lang} onChange={e => setLangV(e.target.value as Lang)} aria-label={s.t('language')}>
           {(Object.keys(LANG_NAMES) as Lang[]).map(l => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}

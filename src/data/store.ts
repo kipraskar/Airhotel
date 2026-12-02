@@ -9,8 +9,8 @@ import {
 export { REMOTE } from './remote';
 
 // Bump when the demo data's meaning changes, so browsers drop data saved by an older version.
-const KEY = 'airhotel-demo-v4';
-try { ['airhotel-demo-v1', 'airhotel-demo-v2', 'airhotel-demo-v3'].forEach(k => localStorage.removeItem(k)); } catch { /* ignore */ }
+const KEY = 'airhotel-demo-v5';
+try { ['airhotel-demo-v1', 'airhotel-demo-v2', 'airhotel-demo-v3', 'airhotel-demo-v4'].forEach(k => localStorage.removeItem(k)); } catch { /* ignore */ }
 const SESSION_KEY = 'airhotel-session';
 
 // ---------- dates ----------
@@ -36,7 +36,7 @@ const COLORS = ['#0F766E', '#7C3AED', '#C2410C', '#BE185D', '#1D4ED8', '#4D7C0F'
 function seed(): DB {
   const staff: Staff[] = [
     { id: 'admin', name: 'Administratorius', role: 'admin', color: '#14532D', lang: 'lt', active: true },
-    { id: 'manager', name: 'Vadyba', role: 'manager', color: '#1E3A8A', lang: 'lt', active: true },
+    { id: 'boss', name: 'Vadovas', role: 'admin', color: '#1E3A8A', lang: 'lt', active: true },
     { id: 'c1', name: 'Ona', role: 'cleaner', color: COLORS[0], lang: 'lt', active: true },
     { id: 'c2', name: 'Olena', role: 'cleaner', color: COLORS[1], lang: 'uk', active: true },
     { id: 'c3', name: 'Iryna', role: 'cleaner', color: COLORS[2], lang: 'uk', active: true },
