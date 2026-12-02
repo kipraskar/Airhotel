@@ -42,6 +42,7 @@ The screens deliberately look and work like the original AIRHOTEL app (`src/clas
 What changed is underneath:
 
 - **Statuses** as before: Tvarkinga, Įvažiuojantis, Kapitalinis, Gyvenamas, Blogai. Admins set them in the room window or with **✏️ Žymėti kambarius** (pick a status, tap rooms; saved instantly). Future days can be marked from the calendar. A new day starts with yesterday's "Gyvenamas" rooms still "Gyvenamas", the rest "Tvarkinga".
+- **🔑 Ilgalaikiai** (long-stay guests): admins enter room, check-in, check-out, "clean every N days" (default 3) and the first cleaning day. The app shows the exact cleaning days, marks the room "Gyvenamas" on those days and "Kapitalinis" on check-out day, and puts a 🔑 on the tile. "Visi tvarkyti / Visi kapitalinis" leave these rooms alone; a single room can still be changed by hand. Editing or deleting a stay rewrites only today and future days.
 - **Cleaners**: ▶ Pradėti records who is cleaning straight away; ⏹ Baigti marks the room clean (no separate save needed) with an "Atšaukti" undo. The timer runs on the server and survives closing the app or the phone.
 - **Every cleaning is its own record** (who, room, status, start, finish), so a room cleaned twice counts twice and reports by status (🚗 / 🏠 / 🔧 / 🐾 / ⭐) are correct.
 - **Blogai**: the admin's comment goes to that cleaner; the room pulses red on her screen.

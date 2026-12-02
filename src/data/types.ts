@@ -55,6 +55,17 @@ export interface RoomEvent {
   resolved?: boolean;
 }
 
+/** A guest staying a long time: the room is cleaned every N days, starting on firstClean. */
+export interface LongStay {
+  id: string;
+  room: string;
+  start: string;      // YYYY-MM-DD, check-in
+  end: string;        // YYYY-MM-DD, check-out (room gets a full clean that day)
+  every: number;      // clean every N days
+  firstClean: string; // first cleaning day
+  note: string;
+}
+
 export interface ChatMsg {
   id: string;
   by: string;
@@ -72,6 +83,7 @@ export interface DB {
   chat: ChatMsg[];
   chatRead: Record<string, number>;
   notifRead: Record<string, number>;
+  longStays: LongStay[];
 }
 
 /** What the board shows for a room. Derived, never stored. */

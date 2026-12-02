@@ -2,7 +2,7 @@
 // Without Supabase (or with ?demo in the address) it runs as a demo that keeps data only in this browser.
 import { useSyncExternalStore } from 'react';
 import { ROOMS } from './rooms';
-import type { Cleaning, DB, EventKind, Lang, RoomDay, RoomState, Staff, Task } from './types';
+import type { Cleaning, DB, EventKind, Lang, LongStay, RoomDay, RoomState, Staff, Task } from './types';
 import {
   REMOTE, callFn, fromChat, fromCleaning, fromDay, fromEvent, fromStaff, supa, toCleaning, toDay, uploadPhoto,
 } from './remote';
@@ -95,17 +95,18 @@ function seed(): DB {
     ],
     chatRead: {},
     notifRead: {},
+    longStays: [],
   };
 }
 
 // ---------- store plumbing ----------
-const emptyDB = (): DB => ({ staff: [], pins: {}, days: {}, cleanings: [], events: [], chat: [], chatRead: {}, notifRead: {} });
+const emptyDB = (): DB => ({ staff: [], pins: {}, days: {}, cleanings: [], events: [], chat: [], chatRead: {}, notifRead: {}, longStays: [] });
 
 function load(): DB {
   if (REMOTE) return emptyDB();
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const d = JSON.parse(raw) as DB; d.notifRead ??= {}; return d; }
+    if (raw) { const d = JSON.parse(raw) as DB; d.notifRead ??= {}; d.longStays ??= []; return d; }
   } catch { /* storage unavailable */ }
   return seed();
 }
@@ -211,7 +212,7 @@ async function hydrate(): Promise<boolean> {
   const today = todayKey();
   const from = shiftDate(today, -45);
   await supa!.rpc('ensure_day', { d: today });
-  const [staff, days, cl, ev, chat, reads, nreads] = await Promise.all([
+  const [staff, days, cl, ev, chat, reads, nreads, stays] = await Promise.all([
     supa!.from('staff').select('*'),
     supa!.from('room_day').select('*').gte('date', from),
     supa!.from('cleaning').select('*').gte('date', from),
@@ -219,6 +220,7 @@ async function hydrate(): Promise<boolean> {
     supa!.from('chat_message').select('*').order('at', { ascending: false }).limit(300),
     supa!.from('chat_read').select('*'),
     supa!.from('notif_read').select('*'),
+    supa!.from('long_stay').select('*').gte('end_date', shiftDate(today, -60)),
   ]);
   if (staff.error || !staff.data?.length) return false;
   loadedFrom = from;
@@ -231,6 +233,7 @@ async function hydrate(): Promise<boolean> {
     d.chat = (chat.data ?? []).map(fromChat).reverse();
     d.chatRead = Object.fromEntries((reads.data ?? []).map(r => [r.staff_id, new Date(r.at).getTime()]));
     d.notifRead = Object.fromEntries((nreads.data ?? []).map(r => [r.staff_id, new Date(r.at).getTime()]));
+    d.longStays = (stays.data ?? []).map(fromStay);
   });
   subscribe();
   return true;
@@ -275,6 +278,10 @@ function subscribe() {
     }))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_read' }, (p: Change) => commit(d => {
       if (p.new?.staff_id) d.chatRead[p.new.staff_id as string] = new Date(p.new.at as string).getTime();
+    }))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'long_stay' }, (p: Change) => commit(d => {
+      if (p.eventType === 'DELETE') d.longStays = d.longStays.filter(x => x.id !== p.old.id);
+      else upsert(d.longStays, fromStay(p.new));
     }))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'notif_read' }, (p: Change) => commit(d => {
       if (p.new?.staff_id) d.notifRead[p.new.staff_id as string] = new Date(p.new.at as string).getTime();
@@ -505,6 +512,7 @@ export interface RoomView {
   rejected?: Cleaning;     // last cleaning was sent back
   dnd: boolean;            // guest refused entry today
   plan: RoomDay;
+  date: string;
 }
 
 /** The old app's single status, derived from the plan and the cleanings. */
@@ -514,7 +522,7 @@ export function roomView(d: DB, date: string, room: string): RoomView {
   const list = cleaningsFor(d, date, room).filter(c => c.startedAt >= since - 1000);
   const last = list[list.length - 1];
   const dnd = d.events.some(e => e.date === date && e.room === room && e.kind === 'dnd');
-  const base = { task: plan.task, dnd, plan };
+  const base = { task: plan.task, dnd, plan, date };
   if (last?.status === 'active') return { ...base, status: TASK_STATUS[plan.task] === 'clean' ? 'dirty' : TASK_STATUS[plan.task], active: last };
   if (last?.status === 'rejected') return { ...base, status: TASK_STATUS[plan.task] === 'clean' ? 'dirty' : TASK_STATUS[plan.task], rejected: last };
   if (last) return { ...base, status: 'clean', done: last };
@@ -540,4 +548,89 @@ export function clearDnd(date: string, room: string) {
 export function markNotifRead(by: string) {
   commit(d => { d.notifRead[by] = Date.now(); });
   save(() => supa!.from('notif_read').upsert({ staff_id: by, at: new Date().toISOString() }));
+}
+
+// ---------- long-stay guests ----------
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const fromStay = (r: any): LongStay => ({ id: r.id, room: r.room, start: r.start_date, end: r.end_date, every: r.every_days, firstClean: r.first_clean, note: r.note ?? '' });
+/* eslint-enable @typescript-eslint/no-explicit-any */
+const daysBetween = (a: string, b: string) => Math.round((parseKey(b).getTime() - parseKey(a).getTime()) / 864e5);
+
+/** Every day the room must be cleaned during the stay (check-out day not included). */
+export function stayCleaningDays(st: Pick<LongStay, 'start' | 'end' | 'every' | 'firstClean'>): string[] {
+  const out: string[] = [];
+  if (st.every < 1 || st.firstClean < st.start || st.end <= st.start) return out;
+  for (let k = st.firstClean; k < st.end && out.length < 400; k = shiftDate(k, st.every)) out.push(k);
+  return out;
+}
+/** What the stay asks for on a given day, or null if the stay doesn't cover it. */
+export function stayTask(st: LongStay, date: string): Task | null {
+  if (date < st.start || date > st.end) return null;
+  if (date === st.end) return 'deep';
+  if (date < st.firstClean) return 'none';
+  return daysBetween(st.firstClean, date) % st.every === 0 ? 'stayover' : 'none';
+}
+export const stayFor = (d: DB, room: string, date: string) => d.longStays.find(x => x.room === room && date >= x.start && date <= x.end);
+export const nextCleaning = (st: LongStay, from: string) => stayCleaningDays(st).find(k => k >= from) ?? null;
+
+/** Write the stay's days (from today on) into the daily plan. */
+function applyStay(d: DB, st: LongStay, clear: boolean): [string, string][] {
+  const touched: [string, string][] = [];
+  const from = st.start > todayKey() ? st.start : todayKey();
+  for (let k = from; k <= st.end; k = shiftDate(k, 1)) {
+    ensureDay(d, k);
+    const want = stayTask(st, k)!;
+    const cur = d.days[k][st.room] ?? EMPTY_DAY;
+    const task = clear ? (cur.task === want ? 'none' : cur.task) : want;
+    if (task !== cur.task) {
+      d.days[k][st.room] = { ...cur, task, guestOut: false, taskAt: k === todayKey() ? Date.now() : parseKey(k).getTime() };
+      touched.push([k, st.room]);
+    }
+  }
+  return touched;
+}
+function saveDays(touched: [string, string][]) {
+  if (!touched.length) return;
+  save(() => supa!.from('room_day').upsert(touched.map(([k, r]) => toDay(k, r, db.days[k][r]))));
+}
+
+export function saveLongStay(st: Omit<LongStay, 'id'> & { id?: string }, by: string) {
+  const id = st.id ?? uid();
+  const old = db.longStays.find(x => x.id === id);
+  let touched: [string, string][] = [];
+  commit(d => {
+    if (old) touched = applyStay(d, old, true);
+    const next: LongStay = { ...st, id };
+    d.longStays = [...d.longStays.filter(x => x.id !== id), next];
+    touched = [...touched, ...applyStay(d, next, false)];
+  });
+  save(() => supa!.from('long_stay').upsert({
+    id, room: st.room, start_date: st.start, end_date: st.end, every_days: st.every, first_clean: st.firstClean, note: st.note, created_by: by,
+  }));
+  saveDays(touched);
+}
+
+export function deleteLongStay(id: string) {
+  const old = db.longStays.find(x => x.id === id);
+  if (!old) return;
+  let touched: [string, string][] = [];
+  commit(d => { touched = applyStay(d, old, true); d.longStays = d.longStays.filter(x => x.id !== id); });
+  save(() => supa!.from('long_stay').delete().eq('id', id));
+  saveDays(touched);
+}
+
+/** Bulk "all clean / all deep" keeps long-stay rooms on their own schedule. */
+export function setAllRooms(date: string, task: Task) {
+  const touched: [string, string][] = [];
+  commit(d => {
+    ensureDay(d, date);
+    ROOMS.forEach(r => {
+      const st = stayFor(d, r.num, date);
+      const want = st ? stayTask(st, date)! : task;
+      const cur = d.days[date][r.num] ?? EMPTY_DAY;
+      d.days[date][r.num] = { ...cur, task: want, guestOut: false, taskAt: Date.now() };
+      touched.push([date, r.num]);
+    });
+  });
+  saveDays(touched);
 }

@@ -325,6 +325,21 @@ table.rep tfoot td { font-weight: 800; background: var(--green-light); }
 .add-form { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .add-form input, .add-form select { flex: 1; min-width: 100px; border: 1.5px solid var(--border); border-radius: 8px; padding: 0 10px; min-height: 44px; font-size: 14px; background: var(--input); outline: none; }
 
+/* long stays */
+.ls-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ls-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-muted); min-width: 0; }
+.ls-form input { border: 1.5px solid var(--border); border-radius: 8px; padding: 0 10px; min-height: 44px; font-size: 15px; background: var(--input); color: var(--text); outline: none; text-transform: none; letter-spacing: 0; font-weight: 500; width: 100%; }
+.ls-form input:focus { border-color: var(--green-mid); }
+@media (max-width: 420px) { .ls-form { grid-template-columns: 1fr; } }
+.ls-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.ls-day { font-size: 12px; font-weight: 600; background: var(--occ-bg); border: 1px solid var(--occ-bd); border-radius: 8px; padding: 4px 8px; }
+.ls-day.past { opacity: .5; }
+.ls-day.today { outline: 2px solid #B45309; }
+.ls-day.out { background: var(--dirty-bg); border-color: var(--dirty-bd); }
+.tile-key { position: absolute; top: 4px; left: 5px; font-size: 12px; }
+.ls-info { background: var(--occ-bg); border: 1.5px solid var(--occ-bd); border-radius: 10px; padding: 10px 12px; font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ls-info b { font-size: 14px; }
+
 /* toast + lightbox */
 .toast-wrap { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 18px); left: 0; right: 0; z-index: 1000; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
 .toast { pointer-events: auto; background: var(--text); color: var(--bg); padding: 8px 8px 8px 16px; border-radius: 22px; font-size: 14px; font-weight: 500; box-shadow: 0 4px 20px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 10px; max-width: 480px; min-height: 44px; animation: pop .25s; }

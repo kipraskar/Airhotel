@@ -57,6 +57,13 @@ const lt = {
   add: '+ Pridėti', deactivate: 'Išjungti', activate: 'Įjungti', inactive: 'išjungta', pinInvalid: '❌ PIN turi būti 4 skaitmenys',
   enterName: '❌ Įveskite vardą', added: '✓ {name} pridėta', pinChanged: '✓ {name} PIN pakeistas', failed: '❌ Nepavyko',
   csvDone: '✅ Ataskaita atsisiųsta!', today: 'Šiandien',
+  longStays: '🔑 Ilgalaikiai', longTitle: '🔑 Ilgalaikiai gyventojai', lsRoom: 'Kambarys', lsFrom: 'Atvyksta', lsTo: 'Išvyksta',
+  lsEvery: 'Valyti kas (dienų)', lsFirst: 'Pirmas valymas', lsNote: 'Svečias / pastaba', lsDays: 'Valymo dienos ({n})',
+  lsCheckout: '{d} – išvykimas (kapitalinis)', lsSave: '💾 Išsaugoti', lsAdd: '+ Naujas ilgalaikis gyventojas', lsNone: 'Ilgalaikių gyventojų nėra',
+  lsEveryN: 'kas {n} d.', lsNext: 'Kitas valymas: {d}', lsToday: '🧹 Šiandien valymo diena', lsDeleteQ: 'Ištrinti ilgalaikį gyventoją {room}? Būsimos valymo dienos bus pašalintos.',
+  lsSaved: '✓ {room}: valymo dienos sudėtos', lsDeleted: '🗑 Pašalinta', lsBad: '❌ Patikrinkite datas', lsEdit: 'Keisti', lsBadge: 'Ilgalaikis',
+  lsOverlap: '⚠️ Šiam kambariui šiomis datomis jau yra ilgalaikis gyventojas', lsPast: 'Baigęsi', lsForRoom: '🔑 Ilgalaikis gyventojas',
+  lsStay: '{from} – {to}, kas {n} d.', lsSkipped: 'Ilgalaikių kambarių nekeičiau: {rooms}',
 };
 
 type Dict = typeof lt;
@@ -112,6 +119,13 @@ const uk: Dict = {
   add: '+ Додати', deactivate: 'Вимкнути', activate: 'Увімкнути', inactive: 'вимкнено', pinInvalid: '❌ PIN має бути з 4 цифр',
   enterName: "❌ Введіть ім'я", added: '✓ {name} додано', pinChanged: '✓ {name}: PIN змінено', failed: '❌ Не вдалося',
   csvDone: '✅ Звіт завантажено!', today: 'Сьогодні',
+  longStays: '🔑 Довгострокові', longTitle: '🔑 Довгострокові гості', lsRoom: 'Номер', lsFrom: 'Заїзд', lsTo: 'Виїзд',
+  lsEvery: 'Прибирати кожні (днів)', lsFirst: 'Перше прибирання', lsNote: 'Гість / примітка', lsDays: 'Дні прибирання ({n})',
+  lsCheckout: '{d} – виїзд (генеральне)', lsSave: '💾 Зберегти', lsAdd: '+ Новий довгостроковий гість', lsNone: 'Довгострокових гостей немає',
+  lsEveryN: 'кожні {n} дн.', lsNext: 'Наступне прибирання: {d}', lsToday: '🧹 Сьогодні день прибирання', lsDeleteQ: 'Видалити довгострокового гостя {room}? Майбутні дні прибирання буде прибрано.',
+  lsSaved: '✓ {room}: дні прибирання додано', lsDeleted: '🗑 Видалено', lsBad: '❌ Перевірте дати', lsEdit: 'Змінити', lsBadge: 'Довгостроковий',
+  lsOverlap: '⚠️ Для цього номера на ці дати вже є довгостроковий гість', lsPast: 'Завершені', lsForRoom: '🔑 Довгостроковий гість',
+  lsStay: '{from} – {to}, кожні {n} дн.', lsSkipped: 'Довгострокові номери не змінено: {rooms}',
 };
 
 const ru: Dict = {
@@ -164,6 +178,13 @@ const ru: Dict = {
   add: '+ Добавить', deactivate: 'Отключить', activate: 'Включить', inactive: 'отключено', pinInvalid: '❌ PIN должен быть из 4 цифр',
   enterName: '❌ Введите имя', added: '✓ {name} добавлена', pinChanged: '✓ {name}: PIN изменён', failed: '❌ Не удалось',
   csvDone: '✅ Отчёт скачан!', today: 'Сегодня',
+  longStays: '🔑 Долгосрочные', longTitle: '🔑 Долгосрочные гости', lsRoom: 'Номер', lsFrom: 'Заезд', lsTo: 'Выезд',
+  lsEvery: 'Убирать каждые (дней)', lsFirst: 'Первая уборка', lsNote: 'Гость / заметка', lsDays: 'Дни уборки ({n})',
+  lsCheckout: '{d} – выезд (генеральная)', lsSave: '💾 Сохранить', lsAdd: '+ Новый долгосрочный гость', lsNone: 'Долгосрочных гостей нет',
+  lsEveryN: 'каждые {n} дн.', lsNext: 'Следующая уборка: {d}', lsToday: '🧹 Сегодня день уборки', lsDeleteQ: 'Удалить долгосрочного гостя {room}? Будущие дни уборки будут убраны.',
+  lsSaved: '✓ {room}: дни уборки добавлены', lsDeleted: '🗑 Удалено', lsBad: '❌ Проверьте даты', lsEdit: 'Изменить', lsBadge: 'Долгосрочный',
+  lsOverlap: '⚠️ Для этого номера на эти даты уже есть долгосрочный гость', lsPast: 'Завершённые', lsForRoom: '🔑 Долгосрочный гость',
+  lsStay: '{from} – {to}, каждые {n} дн.', lsSkipped: 'Долгосрочные номера не изменены: {rooms}',
 };
 
 const DICTS: Record<Lang, Dict> = { lt, uk, ru };

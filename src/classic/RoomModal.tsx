@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
-  STATUS_TASK, activeCleaningOf, addEvent, addManualCleaning, cleaningsFor, clearDnd, deleteCleaning, finishCleaning,
+  STATUS_TASK, nextCleaning, parseKey, stayFor, activeCleaningOf, addEvent, addManualCleaning, cleaningsFor, clearDnd, deleteCleaning, finishCleaning,
   inspect, removeEvent, roomView, saveRoomInfo, setRoomPlan, staffById, startCleaning, todayKey, undoCleaning,
   updateCleaning, useDB, type Status,
 } from '../data/store';
 import type { Room } from '../data/rooms';
 import { Photo, compressImage } from '../ui';
 import { Av, hms, useC, useHost, useModal, useNow } from './ctx';
+import LongStays from './LongStays';
 
 type Sel = Status | 'rejected';
 const ICON: Record<Sel, string> = { clean: '✅', pending: '🚗', dirty: '🔧', occupied: '🏠', rejected: '❌' };
@@ -33,6 +34,9 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
   const [pets, setPets] = useState(plan.pets);
   const [newPhotos, setNewPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [staysOpen, setStaysOpen] = useState(false);
+  const stay = stayFor(db, room.num, date) ?? db.longStays.find(x => x.room === room.num && x.start > date);
+  const fmtD = (k: string) => s.date(parseKey(k), { day: 'numeric', month: 'long' }).toLowerCase();
 
   const lastMine = useMemo(() => [...today].reverse().find(c => c.cleanerId === me.id && c.status !== 'active'), [today, me.id]);
 
@@ -115,6 +119,18 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
           <button className="modal-close" onClick={onClose} aria-label={s.t('cancel')}>✕</button>
         </div>
         <div className="modal-body">
+          {stay && (() => {
+            const next = nextCleaning(stay, date);
+            return (
+              <div className="ls-info">
+                <b>🔑 {s.t('lsBadge')}</b>
+                <span>{s.t('lsStay', { from: fmtD(stay.start), to: fmtD(stay.end), n: stay.every })}{stay.note ? ` · ${stay.note}` : ''}</span>
+                <span style={{ fontWeight: 700 }}>{next === date ? s.t('lsToday') : next ? s.t('lsNext', { d: fmtD(next) }) : s.t('lsCheckout', { d: fmtD(stay.end) })}</span>
+                {boss && <button className="sm-btn" style={{ marginLeft: 'auto' }} onClick={() => setStaysOpen(true)}>{s.t('lsEdit')}</button>}
+              </div>
+            );
+          })()}
+          {boss && !stay && <button className="sm-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setStaysOpen(true)}>{s.t('lsForRoom')}</button>}
           {!boss && isToday && (
             <div>
               <span className="field-label">{s.t('time')}</span>
@@ -251,6 +267,7 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
           <button className="btn-primary" onClick={save} disabled={busy}>{s.t('save')}</button>
         </div>
       </div>
+      {staysOpen && <LongStays room={room.num} onClose={() => setStaysOpen(false)} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  STATUS_TASK, dateKey, ensureLoaded, markChatRead, markNotifRead, parseKey, roomView, sendChat, setLang, setRoomPlan,
+  STATUS_TASK, setAllRooms, stayFor, dateKey, ensureLoaded, markChatRead, markNotifRead, parseKey, roomView, sendChat, setLang, setRoomPlan,
   shiftDate, staffById, todayKey, useDB, type RoomView, type Status,
 } from '../data/store';
 import { ROOMS, type Room } from '../data/rooms';
@@ -9,6 +9,7 @@ import { Photo } from '../ui';
 import { LANG_NAMES, esc } from './strings';
 import { hms, initials, useC, useHost } from './ctx';
 import RoomModal from './RoomModal';
+import LongStays from './LongStays';
 import Panel from './Panel';
 
 type Tab = 'A' | 'B' | 'all';
@@ -29,6 +30,7 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
   const [mine, setMine] = useState(false);
   const [open, setOpen] = useState<Room | null>(null);
   const [panel, setPanel] = useState(false);
+  const [stays, setStays] = useState(false);
   const [drop, setDrop] = useState<'notif' | 'chat' | 'user' | null>(null);
   const [marking, setMarking] = useState(false);
   const [markAs, setMarkAs] = useState<Status>('pending');
@@ -74,7 +76,9 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
   };
   const setAll = async (st: Status) => {
     if (!(await ask(s.t('allQ', { s: s.t(st) }), s.t('yes'), s.t('cancel'), st !== 'clean'))) return;
-    setRoomPlan(date, ROOMS.map(r => r.num), { task: STATUS_TASK[st], guestOut: false, forceTaskTime: true });
+    setAllRooms(date, STATUS_TASK[st]);
+    const kept = ROOMS.filter(r => stayFor(db, r.num, date)).map(r => r.num);
+    if (kept.length) { toast(s.t('lsSkipped', { rooms: kept.join(', ') })); return; }
     toast(`${ICON[st]} ${s.t(st)}: ${ROOMS.length}`);
   };
 
@@ -202,6 +206,7 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
               <button className="admin-btn" onClick={() => setPanel(true)}>{me.role === 'admin' ? s.t('panelAdmin') : s.t('panelMgr')}</button>
               <button className="admin-btn green" onClick={() => setAll('clean')}>{s.t('allClean')}</button>
               <button className="admin-btn red" onClick={() => setAll('dirty')}>{s.t('allDirty')}</button>
+              <button className="admin-btn" onClick={() => setStays(true)}>{s.t('longStays')}{db.longStays.some(x => x.end >= today) ? ` (${db.longStays.filter(x => x.end >= today).length})` : ''}</button>
             </div>
           </div>
         )}
@@ -252,6 +257,7 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
 
       {open && <RoomModal room={open} date={date} onClose={() => setOpen(null)} />}
       {panel && <Panel date={date} onClose={() => setPanel(false)} />}
+      {stays && <LongStays onClose={() => setStays(false)} />}
       {lightbox && <div className="lightbox" onClick={() => setLightbox(null)}><Photo path={lightbox} /></div>}
     </div>
   );
@@ -265,11 +271,13 @@ function Tile({ r, v, unread, marking, onClick }: { r: Room; v: RoomView; unread
   const cleaner = c ? staffById(db, c.cleanerId) : undefined;
   const rejected = !!v.rejected && (boss || v.rejected.cleanerId === me.id);
   const ready = v.plan.guestOut && (v.status === 'pending' || v.status === 'dirty') && !v.active;
+  const longStay = !!stayFor(db, r.num, v.date);
   const cls = ['room-tile', `s-${v.status}`, v.active ? 'cleaning' : '', rejected ? 'rejected' : '', unread ? 'unread' : '', v.dnd && v.status === 'occupied' ? 'dnd' : '', marking ? 'marking-on' : ''].join(' ');
   const label = rejected ? s.t('rejected') : v.active ? s.t('cleaning') : s.t(v.status);
   return (
     <button className={cls} onClick={onClick} aria-label={`${r.num}, ${label}${cleaner ? ', ' + cleaner.name : ''}`}>
       {v.dnd && v.status === 'occupied' && <span className="tile-dnd">🔴 {s.t('dnd')}</span>}
+      {longStay && <span className="tile-key" title={s.t('lsBadge')}>🔑</span>}
       <span className="tile-number">{r.num}</span>
       <span className="tile-icon">{rejected ? '❌' : v.active ? '⏱' : ICON[v.status]}{ready && <span className="ready-dot" title={s.t('guestLeft')} />}</span>
       {r.type && <span className={`tile-type type-${r.type.replace(/[^A-Z]/g, '')}`}>{r.type}</span>}
