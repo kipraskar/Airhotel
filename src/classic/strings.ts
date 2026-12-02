@@ -63,6 +63,11 @@ const lt = {
   lsEveryN: 'kas {n} d.', lsNext: 'Kitas valymas: {d}', lsToday: '🧹 Šiandien valymo diena', lsDeleteQ: 'Ištrinti ilgalaikį gyventoją {room}? Būsimos valymo dienos bus pašalintos.',
   lsSaved: '✓ {room}: valymo dienos sudėtos', lsDeleted: '🗑 Pašalinta', lsBad: '❌ Patikrinkite datas', lsEdit: 'Keisti', lsBadge: 'Ilgalaikis', lsCleaned: 'Ilgalaikis – sutvarkyta',
   lsOverlap: '⚠️ Šiam kambariui šiomis datomis jau yra ilgalaikis gyventojas', lsPast: 'Baigęsi', lsForRoom: '🔑 Ilgalaikis gyventojas',
+  x_summary: 'Suvestinė', x_days: 'Pagal dienas', x_all: 'Visi tvarkymai', x_events: 'Įvykiai', x_date: 'Data', x_room: 'Kambarys',
+  x_building: 'Korpusas', x_type: 'Tipas', x_work: 'Darbas', x_start: 'Pradžia', x_end: 'Pabaiga', x_minutes: 'Trukmė (min.)',
+  x_result: 'Rezultatas', x_note: 'Pastaba', x_long: 'Ilgalaikis', x_time: 'Laikas', x_who: 'Kas', x_event: 'Įvykis', x_text: 'Tekstas',
+  x_done: 'Sutvarkyta', x_approved: 'Patikrinta', x_running: 'Vyksta', x_avgMin: 'Vid. trukmė (min.)', x_yes: 'Taip',
+  ev_comment: 'Komentaras', ev_photo: 'Nuotrauka', ev_dnd: 'Neįsileista', ev_problem: 'Problema', ev_guest_out: 'Svečias išvyko',
   lsStay: '{from} – {to}, kas {n} d.', lsSkipped: 'Ilgalaikių kambarių nekeičiau: {rooms}',
 };
 
@@ -125,6 +130,11 @@ const uk: Dict = {
   lsEveryN: 'кожні {n} дн.', lsNext: 'Наступне прибирання: {d}', lsToday: '🧹 Сьогодні день прибирання', lsDeleteQ: 'Видалити довгострокового гостя {room}? Майбутні дні прибирання буде прибрано.',
   lsSaved: '✓ {room}: дні прибирання додано', lsDeleted: '🗑 Видалено', lsBad: '❌ Перевірте дати', lsEdit: 'Змінити', lsBadge: 'Довгостроковий', lsCleaned: 'Довгостроковий – прибрано',
   lsOverlap: '⚠️ Для цього номера на ці дати вже є довгостроковий гість', lsPast: 'Завершені', lsForRoom: '🔑 Довгостроковий гість',
+  x_summary: 'Підсумок', x_days: 'По днях', x_all: 'Усі прибирання', x_events: 'Події', x_date: 'Дата', x_room: 'Номер',
+  x_building: 'Корпус', x_type: 'Тип', x_work: 'Робота', x_start: 'Початок', x_end: 'Кінець', x_minutes: 'Тривалість (хв)',
+  x_result: 'Результат', x_note: 'Примітка', x_long: 'Довгостроковий', x_time: 'Час', x_who: 'Хто', x_event: 'Подія', x_text: 'Текст',
+  x_done: 'Прибрано', x_approved: 'Перевірено', x_running: 'Триває', x_avgMin: 'Сер. тривалість (хв)', x_yes: 'Так',
+  ev_comment: 'Коментар', ev_photo: 'Фото', ev_dnd: 'Не впустили', ev_problem: 'Проблема', ev_guest_out: 'Гість виїхав',
   lsStay: '{from} – {to}, кожні {n} дн.', lsSkipped: 'Довгострокові номери не змінено: {rooms}',
 };
 
@@ -184,6 +194,11 @@ const ru: Dict = {
   lsEveryN: 'каждые {n} дн.', lsNext: 'Следующая уборка: {d}', lsToday: '🧹 Сегодня день уборки', lsDeleteQ: 'Удалить долгосрочного гостя {room}? Будущие дни уборки будут убраны.',
   lsSaved: '✓ {room}: дни уборки добавлены', lsDeleted: '🗑 Удалено', lsBad: '❌ Проверьте даты', lsEdit: 'Изменить', lsBadge: 'Долгосрочный', lsCleaned: 'Долгосрочный – убрано',
   lsOverlap: '⚠️ Для этого номера на эти даты уже есть долгосрочный гость', lsPast: 'Завершённые', lsForRoom: '🔑 Долгосрочный гость',
+  x_summary: 'Итог', x_days: 'По дням', x_all: 'Все уборки', x_events: 'События', x_date: 'Дата', x_room: 'Номер',
+  x_building: 'Корпус', x_type: 'Тип', x_work: 'Работа', x_start: 'Начало', x_end: 'Конец', x_minutes: 'Длительность (мин)',
+  x_result: 'Результат', x_note: 'Заметка', x_long: 'Долгосрочный', x_time: 'Время', x_who: 'Кто', x_event: 'Событие', x_text: 'Текст',
+  x_done: 'Убрано', x_approved: 'Проверено', x_running: 'Идёт', x_avgMin: 'Ср. длительность (мин)', x_yes: 'Да',
+  ev_comment: 'Комментарий', ev_photo: 'Фото', ev_dnd: 'Не впустили', ev_problem: 'Проблема', ev_guest_out: 'Гость выехал',
   lsStay: '{from} – {to}, каждые {n} дн.', lsSkipped: 'Долгосрочные номера не изменены: {rooms}',
 };
 

@@ -247,11 +247,14 @@ export async function ensureLoaded(fromDate: string) {
   if (!REMOTE || !loadedFrom || fromDate >= loadedFrom) return;
   const until = loadedFrom;
   loadedFrom = fromDate;
-  const [days, cl] = await Promise.all([
+  const [days, cl, ev] = await Promise.all([
     supa!.from('room_day').select('*').gte('date', fromDate).lt('date', until),
     supa!.from('cleaning').select('*').gte('date', fromDate).lt('date', until),
+    supa!.from('room_event').select('*').gte('date', fromDate).lt('date', until),
   ]);
   commit(d => {
+    const haveEv = new Set(d.events.map(e => e.id));
+    (ev.data ?? []).forEach(r => { if (!haveEv.has(r.id)) d.events.push(fromEvent(r)); });
     (days.data ?? []).forEach(r => { (d.days[r.date] ??= {})[r.room] = fromDay(r); });
     const have = new Set(d.cleanings.map(c => c.id));
     (cl.data ?? []).forEach(r => { if (!have.has(r.id)) d.cleanings.push(fromCleaning(r)); });

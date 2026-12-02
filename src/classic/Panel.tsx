@@ -4,6 +4,7 @@ import { ROOMS } from '../data/rooms';
 import type { Cleaning, DB, Lang, Role, Staff } from '../data/types';
 import { LANG_NAMES } from './strings';
 import { Av, hms, useC, useHost, useModal } from './ctx';
+import { exportMonthXlsx } from './excel';
 
 type Kind = 'pending' | 'occupied' | 'dirty';
 const kindOf = (c: Cleaning): Kind => (c.task === 'arrival' ? 'pending' : c.task === 'stayover' ? 'occupied' : 'dirty');
@@ -146,21 +147,12 @@ function Monthly({ date }: { date: string }) {
   const monthName = s.date(new Date(ym.y, ym.m, 1), { month: 'long', year: 'numeric' });
   const shift = (k: number) => setYm(({ y, m }) => { const d = new Date(y, m + k, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
 
-  const exportCsv = () => {
-    const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-    const head = [s.t('cleanerCol'), `🚗 ${s.t('pending')}`, `🏠 ${s.t('occupied')}`, `🔧 ${s.t('dirty')}`, `🐾 ${s.t('pets')}`, s.t('vip'), s.t('total'), s.t('badlyN'), s.t('avg')];
-    const lines = [q(`${s.t('summary')} — ${monthName}`), '', head.map(q).join(';')];
-    cleaners.forEach(u => { const t = by.get(u.id)!; lines.push([q(u.name), t.pending, t.occupied, t.dirty, t.pets, t.vip, t.total, t.bad, q(avg(t) ? hms(avg(t)!) : '')].join(';')); });
-    lines.push([q(s.t('total')), all.pending, all.occupied, all.dirty, all.pets, all.vip, all.total, all.bad, q(avg(all) ? hms(avg(all)!) : '')].join(';'));
-    lines.push('', q(s.t('dailyList')), '', [q('Data'), '🚗', '🏠', '🔧', '🐾', '⭐', q(s.t('total')), ...cleaners.map(u => q(u.name))].join(';'));
-    days.forEach(day => {
-      const t = tally(db, list.filter(c => c.date === day));
-      lines.push([q(day), t.all.pending, t.all.occupied, t.all.dirty, t.all.pets, t.all.vip, t.all.total, ...cleaners.map(u => t.by.get(u.id)?.total ?? 0)].join(';'));
-    });
-    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `AIRHOTEL_${prefix}.csv`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(s.t('csvDone'));
+  const [exporting, setExporting] = useState(false);
+  const exportXlsx = async () => {
+    setExporting(true);
+    try { await exportMonthXlsx(db, s, prefix, monthName); toast(s.t('csvDone')); }
+    catch (e) { console.error(e); toast(s.t('failed')); }
+    finally { setExporting(false); }
   };
 
   return (
@@ -171,7 +163,7 @@ function Monthly({ date }: { date: string }) {
           <button onClick={() => shift(-1)} aria-label="-1">‹</button>
           <span className="lbl">{monthName}</span>
           <button onClick={() => shift(1)} disabled={isCurrent} aria-label="+1">›</button>
-          <button className="xl" onClick={exportCsv} disabled={!list.length}>{s.t('excel')}</button>
+          <button className="xl" onClick={exportXlsx} disabled={!list.length || exporting}>{exporting ? '…' : s.t('excel')}</button>
         </div>
       </div>
       {!list.length ? <p className="small-note" style={{ textAlign: 'center', padding: 12 }}>{s.t('noMonth')}</p> : (

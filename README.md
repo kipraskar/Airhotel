@@ -46,6 +46,7 @@ What changed is underneath:
 - **Cleaners**: ▶ Pradėti records who is cleaning straight away; ⏹ Baigti marks the room clean (no separate save needed) with an "Atšaukti" undo. The timer runs on the server and survives closing the app or the phone.
 - **Every cleaning is its own record** (who, room, status, start, finish), so a room cleaned twice counts twice and reports by status (🚗 / 🏠 / 🔧 / 🐾 / ⭐) are correct.
 - **Blogai**: the admin's comment goes to that cleaner; the room pulses red on her screen.
+- **Excel**: admin panel → monthly report → ⬇ Excel downloads a real `.xlsx` with four sheets: summary per cleaner, per day, every cleaning (room, cleaner, start, end, minutes, result) and events.
 - **Notifications** (🔔) are per person; comments and photos from cleaners, "Neįsileista", problems, "guest left".
 - **PINs** are checked on the server and never shown; 5 wrong tries lock that person for 15 minutes. Admins can add people, change PINs and switch accounts off.
 - **Chat** with dates; text can't run code. Photos are shrunk on the phone and stored privately.
