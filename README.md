@@ -1,5 +1,7 @@
 # AIRHOTEL
 
+**Live:** https://airhotel-kambarines.netlify.app (deploys automatically from `main` via Netlify)
+
 Housekeeping app for AIRHOTEL: cleaners pick rooms and start/finish them with one tap; admins plan the day, inspect rooms and get monthly reports.
 Languages: Lithuanian, Ukrainian, Russian (each person picks their own).
 
