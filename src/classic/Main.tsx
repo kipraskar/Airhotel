@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  STATUS_TASK, setAllRooms, stayFor, dateKey, ensureLoaded, markChatRead, markNotifRead, parseKey, roomView, sendChat, setLang, setRoomPlan,
+  STATUS_TASK, setAllRooms, stayFor, stayTask, dateKey, ensureLoaded, markChatRead, markNotifRead, parseKey, roomView, sendChat, setLang, setRoomPlan,
   shiftDate, staffById, todayKey, useDB, type RoomView, type Status,
 } from '../data/store';
 import { ROOMS, type Room } from '../data/rooms';
@@ -273,13 +273,16 @@ function Tile({ r, v, unread, marking, onClick }: { r: Room; v: RoomView; unread
   const cleaner = c ? staffById(db, c.cleanerId) : undefined;
   const rejected = !!v.rejected && (boss || v.rejected.cleanerId === me.id);
   const ready = v.plan.guestOut && (v.status === 'pending' || v.status === 'dirty') && !v.active;
-  const longStay = !!stayFor(db, r.num, v.date);
+  const stay = stayFor(db, r.num, v.date);
+  const longStay = !!stay;
+  // 🏠 = this long-stay room is done today: a cleaner finished it, or it was a cleaning day and it's marked Tvarkinga.
+  const stayDone = !!stay && v.status === 'clean' && (!!v.done || stayTask(stay, v.date) === 'stayover');
   const cls = ['room-tile', `s-${v.status}`, v.active ? 'cleaning' : '', rejected ? 'rejected' : '', unread ? 'unread' : '', v.dnd && v.status === 'occupied' ? 'dnd' : '', marking ? 'marking-on' : ''].join(' ');
   const label = rejected ? s.t('rejected') : v.active ? s.t('cleaning') : s.t(v.status);
   return (
     <button className={cls} onClick={onClick} aria-label={`${r.num}, ${label}${cleaner ? ', ' + cleaner.name : ''}`}>
       {v.dnd && v.status === 'occupied' && <span className="tile-dnd">🔴 {s.t('dnd')}</span>}
-      {longStay && <span className="tile-key" title={v.done ? s.t('lsCleaned') : s.t('lsBadge')}>{v.done ? '🔑🏠' : '🔑'}</span>}
+      {longStay && <span className="tile-key" title={stayDone ? s.t('lsCleaned') : s.t('lsBadge')}>{stayDone ? '🔑🏠' : '🔑'}</span>}
       <span className="tile-number">{r.num}</span>
       <span className="tile-icon">{rejected ? '❌' : v.active ? '⏱' : ICON[v.status]}{ready && <span className="ready-dot" title={s.t('guestLeft')} />}</span>
       {r.type && <span className={`tile-type type-${r.type.replace(/[^A-Z]/g, '')}`}>{r.type}</span>}
