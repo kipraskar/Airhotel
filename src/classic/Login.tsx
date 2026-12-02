@@ -16,6 +16,7 @@ export default function Login({ onIn }: { onIn: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
   const s = strings(who?.lang ?? lang);
 
+  const close = () => { setWho(null); setPin(''); setErr(null); };
   useEffect(() => { void loadLoginList(); }, []);
   useEffect(() => {
     if (!who || pin.length !== 4) return;
@@ -41,7 +42,6 @@ export default function Login({ onIn }: { onIn: (id: string) => void }) {
   }, [who]);
 
   const pickLang = (l: Lang) => { setLang(l); try { localStorage.setItem('airhotel-lang', l); } catch { /* ignore */ } };
-  const close = () => { setWho(null); setPin(''); setErr(null); };
   const press = (d: string) => { if (busy) return; setErr(null); setPin(p => (p.length < 4 ? p + d : p)); };
   const people = db.staff.filter(u => u.active).sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
   const msg = busy ? s.t('checking') : err === 'bad' ? s.t('wrongPin') : err === 'locked' ? s.t('tooMany') : err === 'error' ? s.t('loginError') : '';

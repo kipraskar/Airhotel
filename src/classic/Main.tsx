@@ -121,7 +121,8 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
               {drop === 'notif' && (
                 <div className="dropdown">
                   <div className="drop-head"><span>{s.t('notifications')}</span>
-                    {boss && <button onClick={() => { markNotifRead(me.id); setDrop(null); }}>{s.t('allRead')}</button>}</div>
+                    <span>{boss && <button onClick={() => { markNotifRead(me.id); setDrop(null); }}>{s.t('allRead')}</button>}
+                      <button className="drop-x" onClick={() => setDrop(null)} aria-label={s.t('cancel')}>✕</button></span></div>
                   <div className="drop-list">
                     {boss ? (bossNotifs.length ? bossNotifs.slice(0, 40).map(e => (
                       <NotifRow key={e.id} e={e} read={e.at <= lastRead} onOpen={() => { setDate(e.date); setOpen(ROOMS.find(r => r.num === e.room) ?? null); setDrop(null); }} onPhoto={setLightbox} />
@@ -140,7 +141,7 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
               <button className="hbtn" onClick={() => setDrop(drop === 'chat' ? null : 'chat')} aria-label={s.t('chatTitle')}>
                 💬{chatUnread > 0 && drop !== 'chat' && <span className="badge">{chatUnread}</span>}
               </button>
-              {drop === 'chat' && <ChatDrop />}
+              {drop === 'chat' && <ChatDrop onClose={() => setDrop(null)} />}
             </div>
             <div className="drop-wrap">
               <button className="user-badge" onClick={() => setDrop(drop === 'user' ? null : 'user')} aria-label={me.name}>
@@ -149,7 +150,7 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
               </button>
               {drop === 'user' && (
                 <div className="dropdown" style={{ width: 240 }}>
-                  <div className="drop-head"><span>{s.t('language')}</span></div>
+                  <div className="drop-head"><span>{s.t('language')}</span><button className="drop-x" onClick={() => setDrop(null)} aria-label={s.t('cancel')}>✕</button></div>
                   <div style={{ display: 'flex', gap: 6, padding: 12 }}>
                     {(Object.keys(LANG_NAMES) as Lang[]).map(l => (
                       <button key={l} className={'filter-btn' + (me.lang === l ? ' af-clean' : '')} style={{ flex: 1 }} onClick={() => setLang(me.id, l)}>{LANG_NAMES[l]}</button>
@@ -314,7 +315,7 @@ function NotifRow({ e, read, onOpen, onPhoto }: { e: RoomEvent; read: boolean; o
   );
 }
 
-function ChatDrop() {
+function ChatDrop({ onClose }: { onClose: () => void }) {
   const { s, me } = useC();
   const db = useDB();
   const [text, setText] = useState('');
@@ -323,7 +324,7 @@ function ChatDrop() {
   let prev = '';
   return (
     <div className="dropdown">
-      <div className="drop-head"><span>{s.t('chatTitle')}</span></div>
+      <div className="drop-head"><span>{s.t('chatTitle')}</span><button className="drop-x" onClick={onClose} aria-label={s.t('cancel')}>✕</button></div>
       <div className="chat-list">
         {!db.chat.length && <div className="empty-note">{s.t('noMsgs')}</div>}
         {db.chat.map(m => {

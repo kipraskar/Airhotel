@@ -190,6 +190,7 @@ function save(fn: () => PromiseLike<{ error: unknown } | unknown>) {
 
 let loadedFrom = '';
 let live: ReturnType<NonNullable<typeof supa>['channel']> | null = null;
+let visibilityHooked = false;
 
 /** Names for the login screen (no PINs). */
 export async function loadLoginList() {
@@ -294,7 +295,10 @@ function subscribe() {
     }))
     .subscribe();
   // Coming back to the app after the phone slept: refresh everything.
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && getSession()) void hydrate(); });
+  if (!visibilityHooked) {
+    visibilityHooked = true;
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && getSession() && live) void hydrate(); });
+  }
 }
 
 // ---------- reads ----------
@@ -453,8 +457,13 @@ export function resolveEvent(id: string) {
 }
 
 export function removeEvent(id: string) {
+  const photo = db.events.find(x => x.id === id)?.photo;
   commit(d => { d.events = d.events.filter(x => x.id !== id); });
-  save(() => supa!.from('room_event').delete().eq('id', id));
+  save(async () => {
+    const r = await supa!.from('room_event').delete().eq('id', id);
+    if (!r.error && photo && !photo.startsWith('data:')) await supa!.storage.from('photos').remove([photo]);
+    return r;
+  });
 }
 
 export function sendChat(by: string, text: string) {
@@ -577,10 +586,11 @@ export function stayTask(st: LongStay, date: string): Task | null {
 export const stayFor = (d: DB, room: string, date: string) => d.longStays.find(x => x.room === room && date >= x.start && date <= x.end);
 export const nextCleaning = (st: LongStay, from: string) => stayCleaningDays(st).find(k => k >= from) ?? null;
 
-/** Write the stay's days (from today on) into the daily plan. */
+/** Write the stay's days into the daily plan (from today on; when removing, from tomorrow on so today's work stays). */
 function applyStay(d: DB, st: LongStay, clear: boolean): [string, string][] {
   const touched: [string, string][] = [];
-  const from = st.start > todayKey() ? st.start : todayKey();
+  const first = clear ? shiftDate(todayKey(), 1) : todayKey();
+  const from = st.start > first ? st.start : first;
   for (let k = from; k <= st.end; k = shiftDate(k, 1)) {
     ensureDay(d, k);
     const want = stayTask(st, k)!;
@@ -594,8 +604,10 @@ function applyStay(d: DB, st: LongStay, clear: boolean): [string, string][] {
   return touched;
 }
 function saveDays(touched: [string, string][]) {
-  if (!touched.length) return;
-  save(() => supa!.from('room_day').upsert(touched.map(([k, r]) => toDay(k, r, db.days[k][r]))));
+  // The same day can appear twice (old stay removed, new one added); send each once.
+  const unique = [...new Map(touched.map(([k, r]) => [`${k}|${r}`, [k, r] as [string, string]])).values()];
+  if (!unique.length) return;
+  save(() => supa!.from('room_day').upsert(unique.map(([k, r]) => toDay(k, r, db.days[k][r]))));
 }
 
 export function saveLongStay(st: Omit<LongStay, 'id'> & { id?: string }, by: string) {
@@ -623,16 +635,15 @@ export function deleteLongStay(id: string) {
   saveDays(touched);
 }
 
-/** Bulk "all clean / all deep" keeps long-stay rooms on their own schedule. */
+/** Bulk "all clean / all deep": long-stay rooms are left exactly as they are (their schedule, and any cleaning already done). */
 export function setAllRooms(date: string, task: Task) {
   const touched: [string, string][] = [];
   commit(d => {
     ensureDay(d, date);
     ROOMS.forEach(r => {
-      const st = stayFor(d, r.num, date);
-      const want = st ? stayTask(st, date)! : task;
+      if (stayFor(d, r.num, date)) return;
       const cur = d.days[date][r.num] ?? EMPTY_DAY;
-      d.days[date][r.num] = { ...cur, task: want, guestOut: false, taskAt: Date.now() };
+      d.days[date][r.num] = { ...cur, task, guestOut: false, taskAt: Date.now() };
       touched.push([date, r.num]);
     });
   });

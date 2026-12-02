@@ -5,7 +5,7 @@ import { photoUrl } from '../data/remote';
 export function Photo({ path, ...rest }: { path: string } & Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'>) {
   const [src, setSrc] = useState(path.startsWith('data:') ? path : '');
   useEffect(() => { let on = true; photoUrl(path).then(u => on && setSrc(u)); return () => { on = false; }; }, [path]);
-  return src ? <img src={src} alt="" {...rest} /> : <span style={{ display: 'inline-block', width: 64, height: 64, borderRadius: 10, background: 'var(--border)' }} />;
+  return src ? <img src={src} alt="" {...rest} /> : <span aria-hidden style={{ display: 'inline-block', width: 44, height: 44, borderRadius: 6, background: 'var(--border)' }} />;
 }
 
 /** Shrink a photo on the phone before sending it (faster on mobile data, smaller storage). */
