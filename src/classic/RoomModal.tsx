@@ -106,6 +106,7 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
 
   const isToday = date === todayKey();
   const otherActive = v.active && v.active.cleanerId !== me.id ? v.active : undefined;
+  const nowWho = (v.active ?? v.done ?? v.rejected)?.cleanerId; // for cleaners: who is on this room right now
   const mineNow = v.active && v.active.cleanerId === me.id ? v.active : undefined;
 
   return (
@@ -204,7 +205,7 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
                   ))}
                 </>
               ) : (
-                <span className={'cleaner-opt' + (who ? ' sel' : ' none')}>{who ? <><Av s={staffById(db, who)} />{staffById(db, who)?.name}</> : s.t('unassigned')}</span>
+                <span className={'cleaner-opt' + (nowWho ? ' sel' : ' none')}>{nowWho ? <><Av s={staffById(db, nowWho)} />{staffById(db, nowWho)?.name}</> : s.t('unassigned')}</span>
               )}
             </div>
           </div>

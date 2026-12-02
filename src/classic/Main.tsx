@@ -166,7 +166,7 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
         </div>
       </header>
 
-      <div className="cal-bar">
+      {boss && <div className="cal-bar">
         <div className="cal-inner">
           {Array.from({ length: 10 }, (_, k) => shiftDate(today, k - 6)).map(key => {
             const dt = parseKey(key);
@@ -188,7 +188,7 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
             );
           })}
         </div>
-      </div>
+      </div>}
       <div className="tabs-bar">
         <div className="tabs-inner" role="tablist">
           {(['A', 'B', 'all'] as Tab[]).map(x => (
