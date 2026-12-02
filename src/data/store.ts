@@ -304,10 +304,10 @@ export function dayPlan(d: DB, date: string): Record<string, RoomDay> {
 export function roomDay(d: DB, date: string, room: string): RoomDay {
   return d.days[date]?.[room] ?? carryOver(d, date, room);
 }
-/** A day nobody has planned yet: guests who were staying yesterday are still staying. */
+/** A day nobody has planned yet: every room starts as "Kapitalinis", long-stay rooms follow their schedule. */
 function carryOver(d: DB, date: string, room: string): RoomDay {
-  const prev = d.days[shiftDate(date, -1)]?.[room];
-  return prev?.task === 'stayover' ? { ...EMPTY_DAY, task: 'stayover' } : EMPTY_DAY;
+  const st = stayFor(d, room, date);
+  return { ...EMPTY_DAY, task: st ? stayTask(st, date)! : 'deep', taskAt: parseKey(date).getTime() };
 }
 
 export function cleaningsFor(d: DB, date: string, room?: string): Cleaning[] {
@@ -581,7 +581,7 @@ function applyStay(d: DB, st: LongStay, clear: boolean): [string, string][] {
     ensureDay(d, k);
     const want = stayTask(st, k)!;
     const cur = d.days[k][st.room] ?? EMPTY_DAY;
-    const task = clear ? (cur.task === want ? 'none' : cur.task) : want;
+    const task = clear ? (cur.task === want ? 'deep' : cur.task) : want;
     if (task !== cur.task) {
       d.days[k][st.room] = { ...cur, task, guestOut: false, taskAt: k === todayKey() ? Date.now() : parseKey(k).getTime() };
       touched.push([k, st.room]);
