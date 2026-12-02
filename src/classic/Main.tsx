@@ -277,11 +277,11 @@ function Tile({ r, v, unread, marking, onClick }: { r: Room; v: RoomView; unread
   const longStay = !!stay;
   // 🏠 = this long-stay room is done today: a cleaner finished it, or it was a cleaning day and it's marked Tvarkinga.
   const stayDone = !!stay && v.status === 'clean' && (!!v.done || stayTask(stay, v.date) === 'stayover');
-  const cls = ['room-tile', `s-${v.status}`, v.active ? 'cleaning' : '', rejected ? 'rejected' : '', unread ? 'unread' : '', v.dnd && v.status === 'occupied' ? 'dnd' : '', marking ? 'marking-on' : ''].join(' ');
+  const cls = ['room-tile', `s-${v.status}`, v.active ? 'cleaning' : '', rejected ? 'rejected' : '', unread ? 'unread' : '', v.dnd && v.status !== 'clean' ? 'dnd' : '', marking ? 'marking-on' : ''].join(' ');
   const label = rejected ? s.t('rejected') : v.active ? s.t('cleaning') : s.t(v.status);
   return (
     <button className={cls} onClick={onClick} aria-label={`${r.num}, ${label}${cleaner ? ', ' + cleaner.name : ''}`}>
-      {v.dnd && v.status === 'occupied' && <span className="tile-dnd">🔴 {s.t('dnd')}</span>}
+      {v.dnd && v.status !== 'clean' && <span className="tile-dnd">🔴 {s.t('dnd')}</span>}
       {longStay && <span className="tile-key" title={stayDone ? s.t('lsCleaned') : s.t('lsBadge')}>{stayDone ? '🔑🏠' : '🔑'}</span>}
       <span className="tile-number">{r.num}</span>
       <span className="tile-icon">{rejected ? '❌' : v.active ? '⏱' : ICON[v.status]}{ready && <span className="ready-dot" title={s.t('guestLeft')} />}</span>

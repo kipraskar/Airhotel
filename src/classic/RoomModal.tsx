@@ -54,8 +54,11 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
     toast({ text: s.t('markedDone', { room: room.num }), action: { label: s.t('undo'), run: () => undoCleaning(id, 'unfinish') } });
   };
   const toggleDnd = () => {
-    if (v.dnd) clearDnd(date, room.num);
-    else addEvent(date, room.num, me.id, 'dnd');
+    if (v.dnd) { clearDnd(date, room.num); return; }
+    // Guest said no after she had already pressed Pradėti: drop that start, the room wasn't cleaned.
+    if (v.active && v.active.cleanerId === me.id) undoCleaning(v.active.id, 'cancel');
+    addEvent(date, room.num, me.id, 'dnd');
+    toast(s.t('dndBtn'));
   };
   const toggleGuestLeft = () => {
     if (boss) setRoomPlan(date, [room.num], { guestOut: !plan.guestOut });
@@ -107,6 +110,8 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
   const isToday = date === todayKey();
   const otherActive = v.active && v.active.cleanerId !== me.id ? v.active : undefined;
   const nowWho = (v.active ?? v.done ?? v.rejected)?.cleanerId; // for cleaners: who is on this room right now
+  // A guest is in the room: a stay-over, or a long-stay guest (whatever the room is marked today).
+  const hasGuest = v.task === 'stayover' || !!stayFor(db, room.num, date);
   const mineNow = v.active && v.active.cleanerId === me.id ? v.active : undefined;
 
   return (
@@ -160,7 +165,7 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
                   </>
                 )}
               </div>
-              {v.task === 'stayover' && v.status !== 'clean' && !mineNow && (
+              {hasGuest && v.status !== 'clean' && (
                 <button className={'dnd-btn' + (v.dnd ? ' on' : '')} style={{ marginTop: 10 }} onClick={toggleDnd}>{v.dnd ? s.t('dndOn') : s.t('dndBtn')}</button>
               )}
               {(v.status === 'pending' || v.status === 'dirty') && !v.active && (
@@ -187,6 +192,9 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
                 <button className="ready-row" onClick={toggleGuestLeft}>
                   <span className={'ready-circle' + (plan.guestOut ? ' on' : '')} />{s.t('guestLeft')}
                 </button>
+              )}
+              {hasGuest && v.status !== 'clean' && (
+                <button className={'dnd-btn' + (v.dnd ? ' on' : '')} style={{ marginTop: 10 }} onClick={toggleDnd}>{v.dnd ? s.t('dndOn') : s.t('dndBtn')}</button>
               )}
               {v.active && <div className="small-note" style={{ marginTop: 6 }}>⏱ {s.t('cleaning')}: {staffById(db, v.active.cleanerId)?.name} · {hms((now - v.active.startedAt) / 1000)}</div>}
             </div>
