@@ -5,7 +5,7 @@ import {
 } from '../data/store';
 import { ROOMS, type Room } from '../data/rooms';
 import type { Lang, RoomEvent } from '../data/types';
-import { Photo } from '../ui';
+import { Photo } from './photo';
 import { LANG_NAMES, esc } from './strings';
 import { hms, initials, useC, useHost } from './ctx';
 import RoomModal from './RoomModal';
@@ -13,8 +13,8 @@ import LongStays from './LongStays';
 import Panel from './Panel';
 
 type Tab = 'A' | 'B' | 'all';
-const BADGE: Record<Status, string> = { clean: 'badge-clean', pending: 'badge-pending', dirty: 'badge-dirty', occupied: 'badge-occupied' };
-const ICON: Record<Status, string> = { clean: '✅', pending: '🚗', dirty: '🔧', occupied: '🏠' };
+const BADGE: Record<Status, string> = { clean: 'badge-clean', pending: 'badge-pending', dirty: 'badge-dirty', occupied: 'badge-occupied', unset: 'badge-unset' };
+const ICON: Record<Status, string> = { clean: '✅', pending: '🚗', dirty: '🔧', occupied: '🏠', unset: '❔' };
 const NOTIF_KINDS = ['comment', 'photo', 'dnd', 'problem', 'guest_out'];
 
 export default function Main({ onLogout }: { onLogout: () => void }) {
@@ -112,6 +112,7 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
             <div className="stat-pill" title={s.t('pending')}><span className="dot" style={{ background: '#EF4444' }} />{counts('pending')}</div>
             <div className="stat-pill" title={s.t('dirty')}><span className="dot" style={{ background: '#F4A261' }} />{counts('dirty')}</div>
             <div className="stat-pill" title={s.t('occupied')}><span className="dot" style={{ background: '#FCD34D' }} />{counts('occupied')}</div>
+            {counts('unset') > 0 && <div className="stat-pill" title={s.t('unset')}><span className="dot" style={{ background: '#CBD5E1' }} />{counts('unset')}</div>}
             {!boss && <button className={'hbtn' + (mine ? ' on' : '')} onClick={() => setMine(m => !m)} aria-pressed={mine}>🏠<span className="txt">{s.t('mine')}</span></button>}
             <div className="drop-wrap">
               <button className="hbtn" onClick={() => { setDrop(drop === 'notif' ? null : 'notif'); }} aria-label={s.t('notifications')}>
@@ -210,10 +211,10 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
             </div>
           </div>
         )}
-        {!isToday && <div className="past-banner">{s.t('pastDay', { d: s.date(d) })}</div>}
+        {!isToday && <div className="past-banner">{s.t(date < today ? 'pastDay' : 'futureDay', { d: s.date(d) })}</div>}
         <div className="controls">
           <input className="search-box" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={s.t('search')} aria-label={s.t('search')} />
-          {(['clean', 'pending', 'dirty', 'occupied'] as Status[]).map(st => (
+          {((counts('unset') > 0 || filter === 'unset' ? ['unset'] : []).concat(['clean', 'pending', 'dirty', 'occupied']) as Status[]).map(st => (
             <button key={st} className={'filter-btn' + (filter === st ? ` af-${st}` : '')} aria-pressed={filter === st} onClick={() => setFilter(filter === st ? null : st)}>
               {ICON[st]} {s.t(st)}
             </button>
@@ -277,7 +278,7 @@ function Tile({ r, v, unread, marking, onClick }: { r: Room; v: RoomView; unread
   return (
     <button className={cls} onClick={onClick} aria-label={`${r.num}, ${label}${cleaner ? ', ' + cleaner.name : ''}`}>
       {v.dnd && v.status === 'occupied' && <span className="tile-dnd">🔴 {s.t('dnd')}</span>}
-      {longStay && <span className="tile-key" title={s.t('lsBadge')}>🔑</span>}
+      {longStay && <span className="tile-key" title={v.done ? s.t('lsCleaned') : s.t('lsBadge')}>{v.done ? '🔑🏠' : '🔑'}</span>}
       <span className="tile-number">{r.num}</span>
       <span className="tile-icon">{rejected ? '❌' : v.active ? '⏱' : ICON[v.status]}{ready && <span className="ready-dot" title={s.t('guestLeft')} />}</span>
       {r.type && <span className={`tile-type type-${r.type.replace(/[^A-Z]/g, '')}`}>{r.type}</span>}

@@ -100,7 +100,7 @@ function DayReport({ date }: { date: string }) {
   const cleaners = db.staff.filter(u => u.role === 'cleaner');
   const views = ROOMS.map(r => roomView(db, date, r.num));
   const n = (st: string) => views.filter(v => v.status === st).length;
-  const needed = views.filter(v => v.task !== 'none' || v.done).length;
+  const needed = views.filter(v => (v.task !== 'none' && v.task !== 'unset') || v.done).length;
   const cleanedN = views.filter(v => v.done).length;
   const { by, all } = tally(db, db.cleanings.filter(c => c.date === date));
   const max = Math.max(1, ...[...by.values()].map(t => t.total));

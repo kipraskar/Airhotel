@@ -5,12 +5,12 @@ import {
   updateCleaning, useDB, type Status,
 } from '../data/store';
 import type { Room } from '../data/rooms';
-import { Photo, compressImage } from '../ui';
+import { Photo, compressImage } from './photo';
 import { Av, hms, useC, useHost, useModal, useNow } from './ctx';
 import LongStays from './LongStays';
 
 type Sel = Status | 'rejected';
-const ICON: Record<Sel, string> = { clean: '✅', pending: '🚗', dirty: '🔧', occupied: '🏠', rejected: '❌' };
+const ICON: Record<Sel, string> = { clean: '✅', pending: '🚗', dirty: '🔧', occupied: '🏠', unset: '❔', rejected: '❌' };
 
 export default function RoomModal({ room, date, onClose }: { room: Room; date: string; onClose: () => void }) {
   const { s, me } = useC();

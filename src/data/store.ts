@@ -307,7 +307,7 @@ export function roomDay(d: DB, date: string, room: string): RoomDay {
 /** A day nobody has planned yet: every room starts as "Kapitalinis", long-stay rooms follow their schedule. */
 function carryOver(d: DB, date: string, room: string): RoomDay {
   const st = stayFor(d, room, date);
-  return { ...EMPTY_DAY, task: st ? stayTask(st, date)! : 'deep', taskAt: parseKey(date).getTime() };
+  return { ...EMPTY_DAY, task: st ? stayTask(st, date)! : 'unset', taskAt: parseKey(date).getTime() };
 }
 
 export function cleaningsFor(d: DB, date: string, room?: string): Cleaning[] {
@@ -366,7 +366,7 @@ export function startCleaning(date: string, room: string, cleanerId: string): 'o
     if (plan.task !== 'stayover') plan.guestOut = true;
     d.cleanings.push({
       id, date, room, cleanerId, startedAt: Date.now(), status: 'active',
-      task: plan.task === 'none' ? 'deep' : plan.task,
+      task: plan.task === 'none' || plan.task === 'unset' ? 'deep' : plan.task,
     });
   });
   if (REMOTE) {
@@ -424,7 +424,7 @@ export function addManualCleaning(date: string, room: string, cleanerId: string,
     const task = d.days[date][room].task;
     const finishedAt = date === todayKey() ? Date.now() : parseKey(date).getTime() + 12 * 3600000;
     d.cleanings.push({
-      id: uid(), date, room, cleanerId, task: task === 'none' ? 'deep' : task,
+      id: uid(), date, room, cleanerId, task: task === 'none' || task === 'unset' ? 'deep' : task,
       startedAt: finishedAt - minutes * 60000, finishedAt, status: 'done',
     });
   });
@@ -500,9 +500,11 @@ export function setActive(staffId: string, active: boolean) {
 }
 
 // ---------- classic-screen helpers ----------
-export type Status = 'clean' | 'pending' | 'dirty' | 'occupied';
-const TASK_STATUS: Record<Task, Status> = { none: 'clean', arrival: 'pending', deep: 'dirty', stayover: 'occupied' };
-export const STATUS_TASK: Record<Status, Task> = { clean: 'none', pending: 'arrival', dirty: 'deep', occupied: 'stayover' };
+export type Status = 'clean' | 'pending' | 'dirty' | 'occupied' | 'unset';
+const TASK_STATUS: Record<Task, Status> = { none: 'clean', arrival: 'pending', deep: 'dirty', stayover: 'occupied', unset: 'unset' };
+export const STATUS_TASK: Record<Status, Task> = { clean: 'none', pending: 'arrival', dirty: 'deep', occupied: 'stayover', unset: 'unset' };
+/** While a room is being cleaned or was sent back, show what it needs; an undecided room counts as a full clean. */
+const workStatus = (t: Task): Status => (t === 'none' || t === 'unset' ? 'dirty' : TASK_STATUS[t]);
 
 export interface RoomView {
   status: Status;          // what the tile shows
@@ -523,8 +525,8 @@ export function roomView(d: DB, date: string, room: string): RoomView {
   const last = list[list.length - 1];
   const dnd = d.events.some(e => e.date === date && e.room === room && e.kind === 'dnd');
   const base = { task: plan.task, dnd, plan, date };
-  if (last?.status === 'active') return { ...base, status: TASK_STATUS[plan.task] === 'clean' ? 'dirty' : TASK_STATUS[plan.task], active: last };
-  if (last?.status === 'rejected') return { ...base, status: TASK_STATUS[plan.task] === 'clean' ? 'dirty' : TASK_STATUS[plan.task], rejected: last };
+  if (last?.status === 'active') return { ...base, status: workStatus(plan.task), active: last };
+  if (last?.status === 'rejected') return { ...base, status: workStatus(plan.task), rejected: last };
   if (last) return { ...base, status: 'clean', done: last };
   return { ...base, status: TASK_STATUS[plan.task] };
 }
@@ -581,7 +583,7 @@ function applyStay(d: DB, st: LongStay, clear: boolean): [string, string][] {
     ensureDay(d, k);
     const want = stayTask(st, k)!;
     const cur = d.days[k][st.room] ?? EMPTY_DAY;
-    const task = clear ? (cur.task === want ? 'deep' : cur.task) : want;
+    const task = clear ? (cur.task === want ? 'unset' : cur.task) : want;
     if (task !== cur.task) {
       d.days[k][st.room] = { ...cur, task, guestOut: false, taskAt: k === todayKey() ? Date.now() : parseKey(k).getTime() };
       touched.push([k, st.room]);
