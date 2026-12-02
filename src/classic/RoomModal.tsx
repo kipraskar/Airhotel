@@ -110,8 +110,9 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
   const isToday = date === todayKey();
   const otherActive = v.active && v.active.cleanerId !== me.id ? v.active : undefined;
   const nowWho = (v.active ?? v.done ?? v.rejected)?.cleanerId; // for cleaners: who is on this room right now
-  // A guest is in the room: a stay-over, or a long-stay guest (whatever the room is marked today).
-  const hasGuest = v.task === 'stayover' || !!stayFor(db, room.num, date);
+  // "Neįsileista" can happen in any room that still needs cleaning: a staying guest, a long-stay guest,
+  // or a departing guest who hasn't left yet.
+  const canRefuse = v.status !== 'clean';
   const mineNow = v.active && v.active.cleanerId === me.id ? v.active : undefined;
 
   return (
@@ -165,7 +166,7 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
                   </>
                 )}
               </div>
-              {hasGuest && v.status !== 'clean' && (
+              {canRefuse && (
                 <button className={'dnd-btn' + (v.dnd ? ' on' : '')} style={{ marginTop: 10 }} onClick={toggleDnd}>{v.dnd ? s.t('dndOn') : s.t('dndBtn')}</button>
               )}
               {(v.status === 'pending' || v.status === 'dirty') && !v.active && (
@@ -193,7 +194,7 @@ export default function RoomModal({ room, date, onClose }: { room: Room; date: s
                   <span className={'ready-circle' + (plan.guestOut ? ' on' : '')} />{s.t('guestLeft')}
                 </button>
               )}
-              {hasGuest && v.status !== 'clean' && (
+              {canRefuse && (
                 <button className={'dnd-btn' + (v.dnd ? ' on' : '')} style={{ marginTop: 10 }} onClick={toggleDnd}>{v.dnd ? s.t('dndOn') : s.t('dndBtn')}</button>
               )}
               {v.active && <div className="small-note" style={{ marginTop: 6 }}>⏱ {s.t('cleaning')}: {staffById(db, v.active.cleanerId)?.name} · {hms((now - v.active.startedAt) / 1000)}</div>}
