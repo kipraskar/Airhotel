@@ -8,7 +8,9 @@ import {
 } from './remote';
 export { REMOTE } from './remote';
 
-const KEY = 'airhotel-demo-v2';
+// Bump when the demo data's meaning changes, so browsers drop data saved by an older version.
+const KEY = 'airhotel-demo-v4';
+try { ['airhotel-demo-v1', 'airhotel-demo-v2', 'airhotel-demo-v3'].forEach(k => localStorage.removeItem(k)); } catch { /* ignore */ }
 const SESSION_KEY = 'airhotel-session';
 
 // ---------- dates ----------
