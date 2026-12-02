@@ -223,7 +223,7 @@ export default function Main({ onLogout }: { onLogout: () => void }) {
         </div>
       </div>
 
-      <main className="c-main">
+      <main className="c-main" style={marking ? { paddingBottom: 300 } : undefined}>
         {[1, 2].map(floor => {
           const list = shown.filter(r => r.floor === floor);
           if (!list.length) return null;

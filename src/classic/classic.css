@@ -30,6 +30,10 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* Hosting adds a "Powered by …" label in the bottom-right corner (about 64px tall).
+   Keep every button, message and window above it. */
+:root { --hosting-label: 72px; }
+body { padding-bottom: var(--hosting-label); }
 body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; -webkit-tap-highlight-color: transparent; }
 button, input, textarea { font-family: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -63,7 +67,7 @@ button { cursor: pointer; }
 .demo-note button { background: none; border: 0; color: #fff; text-decoration: underline; min-height: 40px; padding: 0 8px; }
 
 /* ===== PIN MODAL ===== */
-.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade .15s; }
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px 16px var(--hosting-label); animation: fade .15s; }
 @keyframes fade { from { opacity: 0; } }
 .pin-modal { background: var(--surface); border-radius: 20px; padding: 24px 22px; width: 100%; max-width: 320px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); animation: pop .2s cubic-bezier(.34,1.2,.64,1); }
 @keyframes pop { from { transform: translateY(16px) scale(.96); } }
@@ -215,14 +219,14 @@ main.c-main { max-width: 960px; margin: 0 auto; padding: 12px 16px 40px; }
 .history-time { color: var(--text-muted); font-size: 11px; flex-shrink: 0; }
 
 /* marking bar */
-.mark-bar { position: sticky; bottom: 0; z-index: 90; background: var(--surface); border-top: 2px solid #DC2626; box-shadow: 0 -8px 24px rgba(0,0,0,.12); padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px); }
+.mark-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; background: var(--surface); border-top: 2px solid #DC2626; box-shadow: 0 -8px 24px rgba(0,0,0,.12); padding: 10px 16px calc(env(safe-area-inset-bottom) + var(--hosting-label)); }
 .mark-bar .inner { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
 .mark-bar .hint { font-size: 12px; color: var(--text-muted); }
 .mark-opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 @media (max-width: 460px) { .mark-opts { grid-template-columns: repeat(2, 1fr); } }
 
 /* ===== ROOM MODAL ===== */
-.modal { background: var(--surface); border-radius: var(--radius); width: 100%; max-width: 440px; box-shadow: 0 20px 60px rgba(0,0,0,0.25); overflow: hidden; max-height: 92vh; display: flex; flex-direction: column; animation: pop .2s cubic-bezier(.34,1.2,.64,1); }
+.modal { background: var(--surface); border-radius: var(--radius); width: 100%; max-width: 440px; box-shadow: 0 20px 60px rgba(0,0,0,0.25); overflow: hidden; max-height: calc(100dvh - 16px - var(--hosting-label)); display: flex; flex-direction: column; animation: pop .2s cubic-bezier(.34,1.2,.64,1); }
 .modal.wide { max-width: 520px; }
 .modal-header { background: var(--green-dark); color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
 .modal-title { font-size: 17px; font-weight: 700; }
@@ -346,7 +350,7 @@ table.rep tfoot td { font-weight: 800; background: var(--green-light); }
 .ls-info b { font-size: 14px; }
 
 /* toast + lightbox */
-.toast-wrap { position: fixed; bottom: calc(env(safe-area-inset-bottom) + 18px); left: 0; right: 0; z-index: 1000; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.toast-wrap { position: fixed; bottom: calc(env(safe-area-inset-bottom) + var(--hosting-label)); left: 0; right: 0; z-index: 1000; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
 .toast { pointer-events: auto; background: var(--text); color: var(--bg); padding: 8px 8px 8px 16px; border-radius: 22px; font-size: 14px; font-weight: 500; box-shadow: 0 4px 20px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 10px; max-width: 480px; min-height: 44px; animation: pop .25s; }
 .toast button { background: transparent; border: 1px solid rgba(255,255,255,.3); color: #FCD34D; border-radius: 16px; min-height: 34px; padding: 0 12px; font-weight: 700; }
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 500; display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -355,7 +359,7 @@ table.rep tfoot td { font-weight: 800; background: var(--green-light); }
 .drop-x { background: none; border: 0; color: var(--text-muted); font-size: 18px; min-width: 40px; min-height: 36px; }
 /* On phones, drop-downs open from the bottom so they never cover the header buttons. */
 @media (max-width: 640px) {
-  .dropdown { position: fixed; top: auto; bottom: calc(env(safe-area-inset-bottom) + 8px); left: 8px; right: 8px; width: auto; max-height: 75vh; display: flex; flex-direction: column; box-shadow: 0 -8px 40px rgba(0,0,0,.25); }
+  .dropdown { position: fixed; top: auto; bottom: calc(env(safe-area-inset-bottom) + var(--hosting-label)); left: 8px; right: 8px; width: auto; max-height: 75vh; display: flex; flex-direction: column; box-shadow: 0 -8px 40px rgba(0,0,0,.25); }
   .drop-list, .chat-list { max-height: none; flex: 1; min-height: 0; }
 }
 /* Phones: keep the rooms high on the screen. */
